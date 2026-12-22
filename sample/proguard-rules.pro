@@ -1,0 +1,3 @@
+-keep class dev.rugved.updora.** { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**

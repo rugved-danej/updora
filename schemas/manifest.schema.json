@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/rugved-danej/updora/schemas/manifest.schema.json",
+  "title": "Updora Update Manifest",
+  "description": "Shared update feed consumed by Updora Android (JsonReleaseSource) and updora (PWAs, WebViews, Capacitor, Electron). Supports single-release manifests or dual-track `channels` (`stable` + `prerelease`).",
+  "type": "object",
+  "properties": {
+    "version": { "type": "string", "description": "Semantic version without leading v (e.g. 1.2.0)" },
+    "tag": { "type": "string", "description": "Git tag name (e.g. v1.2.0)" },
+    "prerelease": { "type": "boolean", "default": false },
+    "created_at": { "type": "string", "format": "date-time" },
+    "page_url": { "type": "string", "format": "uri" },
+    "changelog_url": { "type": "string", "format": "uri" },
+    "description": { "type": "string" },
+    "download_url": { "type": "string", "format": "uri" },
+    "file_name": { "type": "string" },
+    "size": { "type": "integer", "minimum": 0 },
+    "sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" },
+    "platforms": {
+      "type": "object",
+      "properties": {
+        "android": {
+          "type": "object",
+          "properties": {
+            "url": { "type": "string", "format": "uri" },
+            "file_name": { "type": "string" },
+            "size": { "type": "integer", "minimum": 0 },
+            "sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" }
+          }
+        },
+        "web": {
+          "type": "object",
+          "properties": {
+            "url": { "type": "string", "format": "uri" },
+            "reload_required": { "type": "boolean", "default": true }
+          }
+        },
+        "desktop": {
+          "type": "object",
+          "properties": {
+            "url": { "type": "string", "format": "uri" },
+            "file_name": { "type": "string" },
+            "size": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "channels": {
+      "type": "object",
+      "description": "Optional per-channel release entries allowing one JSON file to serve both stable and prerelease tracks.",
+      "properties": {
+        "stable": { "$ref": "#" },
+        "prerelease": { "$ref": "#" }
+      }
+    }
+  }
+}

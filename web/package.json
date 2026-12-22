@@ -1,0 +1,30 @@
+{
+  "name": "updora",
+  "version": "1.0.0",
+  "description": "Zero-dependency self-update checker, SemVer 2.0.0 helper, and minimal monochrome UI banner for web apps, PWAs, Capacitor, and Electron.",
+  "type": "module",
+  "main": "./updora.js",
+  "types": "./updora.d.ts",
+  "files": ["updora.js", "updora.d.ts", "demo.html"],
+  "exports": {
+    ".": {
+      "types": "./updora.d.ts",
+      "import": "./updora.js"
+    }
+  },
+  "keywords": ["updora", "updater", "self-update", "semver", "pwa", "service-worker", "capacitor", "electron"],
+  "author": "rugved-danej",
+  "homepage": "https://github.com/rugved-danej/updora#readme",
+  "bugs": {
+    "url": "https://github.com/rugved-danej/updora/issues"
+  },
+  "scripts": {
+    "test": "node --test test.mjs"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rugved-danej/updora.git",
+    "directory": "web"
+  }
+}

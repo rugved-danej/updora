@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Updora Web Demo</title>
+  <style>
+    :root { --bg:#080808; --surface:#141416; --line:#2C2C32; --fg:#F5F5F7; --muted:#A1A1AA; --accent:#FFFFFF; --on-accent:#080808; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--fg); font-family:system-ui,-apple-system,sans-serif; padding:24px; }
+    .card { width:min(460px, 100%); background:var(--surface); border:1px solid var(--line); border-radius:24px; padding:28px; display:flex; flex-direction:column; gap:16px; }
+    h1 { margin:0; font-size:24px; }
+    p { margin:0; color:var(--muted); font-size:14px; line-height:1.5; }
+    button { border:0; border-radius:999px; padding:12px 20px; background:var(--accent); color:var(--on-accent); font-weight:600; font-size:14px; cursor:pointer; }
+    .ghost { background:transparent; color:var(--fg); border:1px solid var(--line); }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Updora Web Demo</h1>
+    <p>Zero-dependency ES module using the same SemVer 2.0.0 rules and obsidian monochrome theme as Updora Android.</p>
+    <button id="show">Show Update Banner</button>
+    <button id="check" class="ghost">Check GitHub (rugved-danej/updora)</button>
+    <p id="out"></p>
+  </main>
+  <script type="module">
+    import { checkForUpdate, mountUpdateBanner } from "./updora.js";
+    const out = document.getElementById("out");
+    document.getElementById("show").addEventListener("click", () => {
+      mountUpdateBanner({
+        version: "1.2.0",
+        prerelease: false,
+        url: "https://github.com/rugved-danej/updora/releases",
+      });
+    });
+    document.getElementById("check").addEventListener("click", async () => {
+      out.textContent = "Checking...";
+      const res = await checkForUpdate({ currentVersion: "0.1.0", owner: "rugved-danej", repo: "updora" });
+      out.textContent = res.available ? `Found v${res.release.version}` : "Up to date";
+      if (res.available) mountUpdateBanner(res.release);
+    });
+  </script>
+</body>
+</html>

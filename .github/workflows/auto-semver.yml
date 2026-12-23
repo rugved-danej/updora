@@ -69,5 +69,3 @@ jobs:
           git tag -a "v${NEXT_NAME}" -m "Release v${NEXT_NAME}"
           git push origin main "v${NEXT_NAME}"
           gh workflow run release.yml --ref "v${NEXT_NAME}"
-          gh workflow run publish-npm.yml --ref "v${NEXT_NAME}" || true
-          gh workflow run publish-pkg.yml --ref "v${NEXT_NAME}" || true

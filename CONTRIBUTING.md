@@ -27,8 +27,16 @@ SemVer.classifyCommit("feat(ui): add theme override") // SemVerBump.MINOR
 # Android library tests + release AAR + sample APK
 ./gradlew :updora:testDebugUnitTest :updora:assembleRelease :sample:assembleDebug
 
-# Web module tests
+# Web, Linux Python, Dart, Go, C++, Rust, Swift, and .NET tests
 node --test web/test.mjs
+python3 -m unittest discover -s linux -p "test_*.py" -v
+dart run dart/test/updora_test.dart
+(cd go && go test -v ./...)
+c++ -std=c++20 -Wall -Wextra -Icpp/include cpp/src/updora_c.cpp cpp/tests/updora_test.cpp -o updora_test && ./updora_test
+cargo test --manifest-path rust/Cargo.toml
+swift test --package-path ios
+swift test --package-path macos
+dotnet test windows/Updora.Tests/UpdoraTests.csproj
 ```
 
 ## Opening Issues & PRs

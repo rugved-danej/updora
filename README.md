@@ -5,8 +5,8 @@
 <h1 align="center">Updora</h1>
 
 <p align="center">
-  Simple, flexible self-update library for <strong>Android (Jetpack Compose)</strong> and <strong>Web / PWA / Hybrid apps</strong>.<br />
-  Minimal obsidian monochrome theme by default. Customize every color, shape, string, and release source.
+  Simple, flexible self-update library for <strong>Android, iOS, macOS, Windows, Linux, Web, Dart/Flutter, Go, Rust, and C/C++</strong>.<br />
+  Unified obsidian Dark &amp; Light themes by default. Customize every color, shape, string, sound, release source, and extension.
 </p>
 
 <p align="center">
@@ -54,7 +54,14 @@ updora/
 │       ├── changelog/              # Markdown changelog & release-notes parser
 │       └── ui/                     # UpdoraTheme, WavyProgressRing, Timeline, Dialogs, Previews
 ├── sample/                         # Interactive playground APK (offline demo + live check + theme switcher)
+├── ios/                            # Swift Package for iOS 16+ (Mobile UI parity + tests)
+├── macos/                          # Swift Package & CLI for macOS 13+ (Desktop UI parity + tests)
+├── windows/                        # .NET 8, WPF Desktop UI, PowerShell & xUnit tests
+├── linux/                          # Python 3, Tkinter Desktop UI, Bash CLI & unittest suite
 ├── web/                            # updora: zero-dependency ESM helper for PWAs, WebViews & Electron
+├── dart/                           # Zero-dependency Dart & Flutter SDK + tests
+├── go/                             # Zero-dependency Go SDK + tests
+├── cpp/                            # Header-only C++20 & C ABI SDK + tests
 ├── rust/                           # Zero-dependency Rust crate (SemVer, ReleaseAsset, ExtensionHost)
 ├── schemas/                        # Shared manifest.schema.json
 ├── scripts/                        # semver.sh & manifest.mjs
@@ -83,10 +90,10 @@ Add Updora in `app/build.gradle.kts`:
 ```kotlin
 dependencies {
     // JitPack (zero setup)
-    implementation("com.github.rugved-danej:updora:v1.0.0")
+    implementation("com.github.rugved-danej:updora:v1.1.0")
 
     // Or GitHub Packages / Maven Central coordinates:
-    // implementation("dev.rugved:updora:1.0.0")
+    // implementation("dev.rugved:updora:1.1.0")
 }
 ```
 
@@ -316,6 +323,11 @@ The playground includes:
 ```bash
 ./gradlew :updora:testDebugUnitTest :updora:assembleRelease :sample:assembleDebug
 node --test web/test.mjs
+python3 -m unittest discover -s linux -p "test_*.py" -v
+dart run dart/test/updora_test.dart
+(cd go && go test -v ./...)
+c++ -std=c++20 -Wall -Wextra -Icpp/include cpp/src/updora_c.cpp cpp/tests/updora_test.cpp -o updora_test && ./updora_test
+cargo test --manifest-path rust/Cargo.toml
 ```
 
 ## License

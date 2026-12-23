@@ -2,12 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/rugved-danej/updora/schemas/manifest.schema.json",
   "title": "Updora Update Manifest",
-  "description": "Shared update feed consumed by Updora Android (JsonReleaseSource) and updora (PWAs, WebViews, Capacitor, Electron). Supports single-release manifests or dual-track `channels` (`stable` + `prerelease`).",
+  "description": "Unified cross-platform update feed consumed by Updora SDKs across Android, iOS, macOS, Windows, Linux, Web, Dart/Flutter, Go, Rust, and C/C++. Supports single-release manifests or dual-track `channels` (`stable` + `prerelease`).",
   "type": "object",
   "properties": {
-    "version": { "type": "string", "description": "Semantic version without leading v (e.g. 1.2.0)" },
-    "tag": { "type": "string", "description": "Git tag name (e.g. v1.2.0)" },
+    "version": { "type": "string", "description": "Semantic version without leading v (e.g. 1.1.0)" },
+    "tag": { "type": "string", "description": "Git tag name (e.g. v1.1.0)" },
     "prerelease": { "type": "boolean", "default": false },
+    "publishedAt": { "type": "string", "format": "date-time" },
     "created_at": { "type": "string", "format": "date-time" },
     "page_url": { "type": "string", "format": "uri" },
     "changelog_url": { "type": "string", "format": "uri" },
@@ -19,28 +20,21 @@
     "platforms": {
       "type": "object",
       "properties": {
-        "android": {
-          "type": "object",
-          "properties": {
-            "url": { "type": "string", "format": "uri" },
-            "file_name": { "type": "string" },
-            "size": { "type": "integer", "minimum": 0 },
-            "sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" }
-          }
-        },
+        "android": { "$ref": "#/$defs/binaryAsset" },
+        "ios": { "$ref": "#/$defs/binaryAsset" },
+        "macos": { "$ref": "#/$defs/binaryAsset" },
+        "windows": { "$ref": "#/$defs/binaryAsset" },
+        "linux": { "$ref": "#/$defs/binaryAsset" },
+        "rust": { "$ref": "#/$defs/binaryAsset" },
+        "dart": { "$ref": "#/$defs/binaryAsset" },
+        "go": { "$ref": "#/$defs/binaryAsset" },
+        "cpp": { "$ref": "#/$defs/binaryAsset" },
+        "desktop": { "$ref": "#/$defs/binaryAsset" },
         "web": {
           "type": "object",
           "properties": {
             "url": { "type": "string", "format": "uri" },
             "reload_required": { "type": "boolean", "default": true }
-          }
-        },
-        "desktop": {
-          "type": "object",
-          "properties": {
-            "url": { "type": "string", "format": "uri" },
-            "file_name": { "type": "string" },
-            "size": { "type": "integer", "minimum": 0 }
           }
         }
       }
@@ -51,6 +45,22 @@
       "properties": {
         "stable": { "$ref": "#" },
         "prerelease": { "$ref": "#" }
+      }
+    }
+  },
+  "$defs": {
+    "binaryAsset": {
+      "type": "object",
+      "properties": {
+        "version": { "type": "string" },
+        "url": { "type": "string", "format": "uri" },
+        "pageUrl": { "type": "string", "format": "uri" },
+        "name": { "type": "string" },
+        "file_name": { "type": "string" },
+        "size": { "type": "integer", "minimum": 0 },
+        "sizeBytes": { "type": "integer", "minimum": 0 },
+        "sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" },
+        "notes": { "type": "string" }
       }
     }
   }

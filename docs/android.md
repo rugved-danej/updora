@@ -20,7 +20,7 @@ In `app/build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("com.github.rugved-danej:updora:v1.0.0")
+    implementation("com.github.rugved-danej:updora:v1.1.0")
 }
 ```
 
@@ -83,17 +83,31 @@ class MyApp : Application() {
 }
 ```
 
-## 4. Show the Banner & Full-Screen Dialog
+## 4. Show Top In-App Notification, Floating Dock & Update Dialog
 
 ```kotlin
 val state by app.updater.state.collectAsState()
 var showDialog by remember { mutableStateOf(false) }
+var showTopNotif by remember { mutableStateOf(true) }
 
-LaunchedEffect(Unit) { app.updater.checkOnLaunchIfEnabled() }
-
-if (state.hasUpdate) {
-    UpdateAvailableBanner(state = state, onClick = { showDialog = true })
+LaunchedEffect(Unit) {
+    if (!app.updater.handleIntent(intent) { showDialog = true }) {
+        app.updater.checkOnLaunchIfEnabled()
+    }
 }
+
+UpdateInAppNotification(
+    visible = showTopNotif && state.hasUpdate && !showDialog,
+    state = state,
+    onClick = { showTopNotif = false; showDialog = true },
+    onDismiss = { showTopNotif = false }
+)
+
+UpdateFloatingDock(
+    state = if (!showDialog) state else null,
+    onClick = { showDialog = true },
+    onCancelDownload = { app.updater.cancelDownload() }
+)
 
 if (showDialog) {
     UpdateSheetDialog(
@@ -106,10 +120,33 @@ if (showDialog) {
         onRetryCheck = { app.updater.checkForUpdate(autoTriggered = false) },
         onLoadOlder = { app.updater.loadOlderChangelog() },
         onDismissMetered = { app.updater.dismissMeteredWarning() },
+        onCancelDownload = { app.updater.cancelDownload() },
+        onMinimize = { showDialog = false },
         onDismiss = {
             app.updater.resetOlderChangelog()
             showDialog = false
         }
+    )
+}
+```
+
+Customize sounds, localization strings, or load folder-based extensions (`UpdoraExtensionHost`):
+
+```kotlin
+val updater = Updora.github(
+    context = this,
+    owner = "your-user",
+    repo = "your-repo",
+    currentVersion = BuildConfig.VERSION_NAME,
+    appName = "My App"
+) { config ->
+    config.copy(
+        sounds = UpdateSoundConfig(
+            updateAvailableRes = R.raw.update_chime,
+            updateCompletedRes = R.raw.update_done
+        ),
+        strings = UpdateStrings(updateAvailableTitle = "Update available"),
+        extensionsDirectory = File(filesDir, "updora-extensions")
     )
 }
 ```
@@ -156,6 +193,6 @@ Updora ships `consumer-rules.pro` automatically, so no extra rules are required 
 
 | Strategy | Behavior | Permission Needed |
 |---|---|---|
+| `PACKAGE_INSTALLER_SESSION` | **Default.** Streams directly into Android `PackageInstaller.Session` with zero APK storage in app data and built-in status receiver | `REQUEST_INSTALL_PACKAGES` |
 | `SYSTEM_INSTALLER` | Standard Android package installer via `FileProvider` | `REQUEST_INSTALL_PACKAGES` |
-| `PACKAGE_INSTALLER_SESSION` | `PackageInstaller` session with fallback to `SYSTEM_INSTALLER` | `REQUEST_INSTALL_PACKAGES` |
 | `BROWSER_HANDOFF` | Opens download URL in the system browser | None |

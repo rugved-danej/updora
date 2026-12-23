@@ -1,10 +1,12 @@
 # SemVer & Automated Releases
 
-Updora ships **SemVer 2.0.0** in three places so versioning stays identical everywhere:
+Updora ships **SemVer 2.0.0** across all platform SDKs and CI workflows:
 
-1. **Android / Kotlin:** `dev.rugved.updora.core.SemVer`
-2. **Web / JS / TS:** `web/updora.js` (`parseSemVer`, `compareSemVer`, `classifyCommit`, `nextVersionFromCommits`)
-3. **CI / Shell:** `scripts/semver.sh` + `.github/workflows/auto-semver.yml`
+1. **Repository Automation:** `scripts/semver.sh` + `.github/workflows/auto-semver.yml`
+2. **Mobile & Web:** `SemVer.kt` (Android), `SemVer.swift` (iOS/macOS), `web/updora.js` (JS/TS), `dart/lib/updora.dart` (Dart/Flutter)
+3. **Desktop & Systems:** `windows/SemVer.cs` (C#/.NET), `linux/updora.py` (Python), `rust/src/lib.rs` (Rust), `go/updora.go` (Go), `cpp/include/updora.hpp` (C++20 / C ABI)
+
+> Host apps using the Updora Android library are never locked to SemVer and can pass any custom `VersionComparator` via `UpdateConfig.versionComparator`.
 
 ## Commit Rules
 

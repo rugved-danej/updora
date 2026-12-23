@@ -238,19 +238,23 @@ Open [`web/demo.html`](web/demo.html) in a browser to try it immediately.
 
 ---
 
-## Cross-Platform SDKs (iOS, macOS, Windows, Linux) (Alpha)
+## Cross-Platform SDKs & Unified UI
 
-Beyond Android and Web, Updora includes lightweight, zero-dependency **Alpha** clients for Apple and desktop apps sharing the same SemVer 2.0.0 rules and `ChangelogMode` choice (`AUTO`, `MARKDOWN_ONLY`, `RELEASE_NOTES_ONLY`):
+Every platform is backed by automated CI tests in [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
+- **Mobile UI parity (`Android` == `iOS`):** Same obsidian Dark/Light theme, Wavy Circular Progress Ring, swipeable Bottom Sheet / Full Screen dialog, Top In-App Notification, Floating Dock, and interactive filter pills.
+- **Desktop UI parity (`macOS` == `Windows` == `Linux`):** Same `520x660` desktop layout, Dark/Light monochrome tokens, Wavy Circular Progress Ring, interactive category filter pills + `Clear` chip, top toast, and Floating Dock.
 
 | Platform | Status | Folder | Usage |
 |---|---|---|---|
-| **iOS** | Alpha | [`ios/`](ios/) | Swift Package Manager (`UpdoraClient` + SwiftUI `UpdoraSheet`) |
-| **macOS** | Alpha | [`ios/`](ios/) & [`macos/`](macos/) | Swift Package Manager (`.macOS(.v13)`) or `macos/updora-macos.sh` |
-| **Windows (.NET 8 / PowerShell)** | Alpha | [`windows/`](windows/) | `Updora.csproj` (`UpdoraClient.cs`) or `update.ps1` |
-| **Linux** | Alpha | [`linux/`](linux/) | `updora.py` (Python stdlib) or `updora.sh` (`curl` + `jq`) |
-| **Rust** | Alpha | [`rust/`](rust/) | `rust/Cargo.toml` (`SemVer`, `ExtensionHost`, `UpdoraExtension`) |
+| **Android** | Stable | [`updora/`](updora/) | JitPack / GitHub Packages (`dev.rugved:updora`) |
+| **iOS** | Stable | [`ios/`](ios/) | Swift Package Manager (`UpdoraClient`, `UpdoraSheet`, `UpdoraInAppNotification`, `UpdoraFloatingDock`) |
+| **macOS** | Stable | [`macos/`](macos/) | Swift Package Manager (`UpdoraDesktopWindow`) or `updora-macos.sh` |
+| **Windows (.NET 8 / WPF)** | Stable | [`windows/`](windows/) | `Updora.csproj` + `Updora.Desktop` (`UpdoraDesktopWindow`) or `update.ps1` |
+| **Linux (Python / Tk / Bash)** | Stable | [`linux/`](linux/) | `updora.py` + `updora_ui.py` (`show_updora_desktop_window`) or `updora.sh` |
+| **Web / Electron / Tauri** | Stable | [`web/`](web/) | `npm install updora` (`web/updora.js`) |
+| **Rust** | Stable | [`rust/`](rust/) | `rust/Cargo.toml` (`SemVer`, `ExtensionHost`, `UpdoraExtension`) |
 
-See [`docs/platforms.md`](docs/platforms.md) for the unified multi-platform JSON manifest and code examples.
+See [`docs/platforms.md`](docs/platforms.md) for tests and code examples on every OS.
 
 ---
 

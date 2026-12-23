@@ -855,8 +855,12 @@ private fun releaseSummaryText(date: String?, sections: List<ChangelogSection>):
     return parts.joinToString(" · ").ifEmpty { null }
 }
 
-private fun formatReleaseDate(raw: String, locale: Locale): String {
-    val zone = ZoneId.systemDefault()
+internal fun formatReleaseDate(
+    raw: String,
+    locale: Locale,
+    nowMillis: Long = System.currentTimeMillis(),
+    zone: ZoneId = ZoneId.systemDefault()
+): String {
     val instant = runCatching { Instant.parse(raw.trim()) }.getOrNull()
     val day = instant?.atZone(zone)?.toLocalDate()
         ?: runCatching { LocalDate.parse(raw.take(10)) }.getOrNull()
@@ -864,7 +868,7 @@ private fun formatReleaseDate(raw: String, locale: Locale): String {
 
     val formattedDate = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(day)
     if (instant != null) {
-        val elapsedMillis = System.currentTimeMillis() - instant.toEpochMilli()
+        val elapsedMillis = nowMillis - instant.toEpochMilli()
         if (elapsedMillis in 0L until 86_400_000L) {
             val mins = elapsedMillis / 60_000L
             val hours = elapsedMillis / 3_600_000L
@@ -877,7 +881,8 @@ private fun formatReleaseDate(raw: String, locale: Locale): String {
         }
     }
 
-    val ageDays = ChronoUnit.DAYS.between(day, LocalDate.now(zone))
+    val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+    val ageDays = ChronoUnit.DAYS.between(day, today)
     val relative = when {
         ageDays == 0L -> "Today"
         ageDays == 1L -> "Yesterday"

@@ -11,9 +11,13 @@ import dev.rugved.updora.extension.UpdoraExtension
 import dev.rugved.updora.extension.UpdoraExtensionContext
 import dev.rugved.updora.extension.UpdoraExtensionHost
 import dev.rugved.updora.source.JsonReleaseSource
+import dev.rugved.updora.ui.formatReleaseDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
 import java.nio.file.Files
+import java.time.Instant
+import java.time.ZoneOffset
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -134,5 +138,15 @@ class FeatureTest {
         } finally {
             extDir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun formatReleaseDateFormatsIsoAndRelativeDatesAccurately() {
+        val nowMs = Instant.parse("2026-12-23T08:00:00Z").toEpochMilli()
+        val justNow = formatReleaseDate("2026-12-23T07:59:30Z", Locale.US, nowMs, ZoneOffset.UTC)
+        assertTrue(justNow.startsWith("Just now ·"))
+
+        val twoDaysAgo = formatReleaseDate("2026-12-21", Locale.US, nowMs, ZoneOffset.UTC)
+        assertTrue(twoDaysAgo.startsWith("2 days ago ·"))
     }
 }

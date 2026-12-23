@@ -1,10 +1,18 @@
 package dev.rugved.updora.engine
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageInstaller
+import android.media.MediaPlayer
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import androidx.annotation.RawRes
+import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import dev.rugved.updora.background.UpdateNotifications
 import dev.rugved.updora.core.ChangelogMode
 import dev.rugved.updora.core.InstallOutcome
@@ -15,6 +23,9 @@ import dev.rugved.updora.core.UpdateCheckResult
 import dev.rugved.updora.core.UpdateConfig
 import dev.rugved.updora.core.UpdateStage
 import dev.rugved.updora.core.UpdateState
+import dev.rugved.updora.extension.UpdoraExtension
+import dev.rugved.updora.extension.UpdoraExtensionContext
+import dev.rugved.updora.extension.UpdoraExtensionHost
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +52,10 @@ class UpdateController(
         config.installStrategy
     ),
     val notifications: UpdateNotifications = UpdateNotifications(context, config),
+    val extensionHost: UpdoraExtensionHost = UpdoraExtensionHost(
+        directory = config.extensionsDirectory,
+        initialExtensions = config.extensions
+    ),
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 ) {
     private val appContext = context.applicationContext
@@ -58,12 +73,115 @@ class UpdateController(
     private var changelogJob: Job? = null
     private var olderJob: Job? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var receiverRegistered = false
+
+    private val installReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent == null) return
+            when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)) {
+                PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                    val confirmIntent = IntentCompat.getParcelableExtra(
+                        intent,
+                        Intent.EXTRA_INTENT,
+                        Intent::class.java
+                    )?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                    if (confirmIntent != null) {
+                        runCatching { appContext.startActivity(confirmIntent) }
+                    }
+                }
+                PackageInstaller.STATUS_SUCCESS -> {
+                    repository.clearStagedApk()
+                    _state.update { it.copy(stage = UpdateStage.INSTALLED, errorMessage = null) }
+                    playSound(config.sounds.onUpdateCompleted, config.sounds.updateCompletedRes)
+                }
+                PackageInstaller.STATUS_FAILURE_ABORTED -> {
+                    repository.clearStagedApk()
+                    _state.update {
+                        it.copy(
+                            stage = if (it.availableRelease != null) UpdateStage.AVAILABLE else UpdateStage.IDLE,
+                            errorMessage = null
+                        )
+                    }
+                }
+                else -> {
+                    repository.clearStagedApk()
+                    val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+                        ?.takeIf { it.isNotBlank() }
+                        ?: "Installation failed (status $status)"
+                    _state.update { it.copy(stage = UpdateStage.FAILED, errorMessage = message) }
+                }
+            }
+        }
+    }
+
+    init {
+        repository.clearStagedApk()
+        extensionHost.reload(extensionContext())
+        runCatching {
+            ContextCompat.registerReceiver(
+                appContext,
+                installReceiver,
+                IntentFilter("${appContext.packageName}.UPDATE_INSTALL_STATUS"),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            receiverRegistered = true
+        }
+    }
+
+    fun reloadExtensions() {
+        extensionHost.reload(extensionContext())
+    }
+
+    fun registerExtension(extension: UpdoraExtension) {
+        extensionHost.register(extension, extensionContext())
+    }
+
+    private fun extensionContext(): UpdoraExtensionContext = UpdoraExtensionContext(
+        androidContext = appContext,
+        config = config,
+        httpClient = config.httpClient,
+        state = state,
+        extensionsDir = config.extensionsDirectory
+    )
+
+    /** Releases jobs, network callbacks, and the package-installer receiver when no longer needed. */
+    fun dispose() {
+        extensionHost.extensions.value.forEach { runCatching { it.onUnload() } }
+        activeJob?.cancel()
+        changelogJob?.cancel()
+        olderJob?.cancel()
+        stopNetworkObserver()
+        if (receiverRegistered) {
+            receiverRegistered = false
+            runCatching { appContext.unregisterReceiver(installReceiver) }
+        }
+    }
 
     fun checkOnLaunchIfEnabled() {
         val policy = config.policyProvider()
         syncPreferences()
         if (!policy.checksOnLaunch) return
         checkForUpdate(autoTriggered = true)
+    }
+
+    /**
+     * Handles an Activity [intent] launched from an Updora update notification.
+     *
+     * Clears the notification trigger extra so configuration changes do not
+     * re-trigger, starts a check if no release is loaded yet, and invokes
+     * [onShowUpdate] so the host UI can open [UpdateSheetDialog].
+     */
+    fun handleIntent(intent: Intent?, onShowUpdate: (() -> Unit)? = null): Boolean {
+        if (intent == null) return false
+        if (!intent.getBooleanExtra(UpdateNotifications.EXTRA_TRIGGER_UPDATE_CHECK, false)) {
+            return false
+        }
+        intent.removeExtra(UpdateNotifications.EXTRA_TRIGGER_UPDATE_CHECK)
+        if (_state.value.availableRelease == null && _state.value.stage != UpdateStage.CHECKING) {
+            checkForUpdate(autoTriggered = false)
+        }
+        onShowUpdate?.invoke()
+        return true
     }
 
     fun syncPreferences() {
@@ -103,6 +221,7 @@ class UpdateController(
                             errorMessage = null
                         )
                     }
+                    playSound(config.sounds.onUpdateAvailable, config.sounds.updateAvailableRes)
                     loadChangelog()
                     if (autoTriggered && policy.downloadsOnLaunch(isNetworkMetered())) {
                         downloadUpdate(ignoreMeteredCheck = true)
@@ -161,24 +280,50 @@ class UpdateController(
                 )
             }
             try {
-                val apkFile = repository.download(release) { downloaded, total ->
+                if (config.installStrategy == InstallStrategy.PACKAGE_INSTALLER_SESSION) {
+                    repository.streamInstallToSession(release) { downloaded, total ->
+                        _state.update {
+                            it.copy(
+                                downloadedBytes = downloaded,
+                                totalBytes = if (total > 0L) total else it.totalBytes,
+                                waitingForNetwork = false
+                            )
+                        }
+                    }
+                    stopNetworkObserver()
                     _state.update {
                         it.copy(
-                            downloadedBytes = downloaded,
-                            totalBytes = if (total > 0L) total else it.totalBytes,
+                            stage = UpdateStage.READY_TO_INSTALL,
                             waitingForNetwork = false
                         )
                     }
+                } else {
+                    val apkFile = repository.download(release) { downloaded, total ->
+                        _state.update {
+                            it.copy(
+                                downloadedBytes = downloaded,
+                                totalBytes = if (total > 0L) total else it.totalBytes,
+                                waitingForNetwork = false
+                            )
+                        }
+                    }
+                    stopNetworkObserver()
+                    _state.update {
+                        it.copy(
+                            stage = UpdateStage.READY_TO_INSTALL,
+                            waitingForNetwork = false
+                        )
+                    }
+                    installDownloadedApk(apkFile, release)
                 }
-                stopNetworkObserver()
-                _state.update { it.copy(stage = UpdateStage.READY_TO_INSTALL, waitingForNetwork = false) }
-                installDownloadedApk(apkFile, release)
             } catch (cancelled: CancellationException) {
                 stopNetworkObserver()
+                repository.clearStagedApk()
                 _state.update { it.copy(waitingForNetwork = false) }
                 throw cancelled
             } catch (error: Throwable) {
                 stopNetworkObserver()
+                repository.clearStagedApk()
                 _state.update {
                     it.copy(
                         stage = UpdateStage.FAILED,
@@ -210,7 +355,10 @@ class UpdateController(
         _state.update { it.copy(stage = UpdateStage.INSTALLING, errorMessage = null) }
         when (val outcome = installer.install(apkFile, release?.downloadUrl ?: release?.pageUrl)) {
             InstallOutcome.Launched -> _state.update { it.copy(stage = UpdateStage.READY_TO_INSTALL) }
-            InstallOutcome.Success -> _state.update { it.copy(stage = UpdateStage.INSTALLED) }
+            InstallOutcome.Success -> {
+                _state.update { it.copy(stage = UpdateStage.INSTALLED) }
+                playSound(config.sounds.onUpdateCompleted, config.sounds.updateCompletedRes)
+            }
             is InstallOutcome.Failure -> _state.update {
                 it.copy(stage = UpdateStage.FAILED, errorMessage = outcome.message)
             }
@@ -341,13 +489,10 @@ class UpdateController(
         _state.update { it.copy(olderChangelogEntries = null, olderLoading = false, olderFailed = false) }
     }
 
-    fun dismissMeteredWarning() {
-        _state.update { it.copy(showMeteredWarning = false) }
-    }
-
-    fun resetState() {
+    fun cancelDownload() {
         activeJob?.cancel()
         stopNetworkObserver()
+        repository.clearStagedApk()
         _state.update {
             it.copy(
                 stage = if (it.availableRelease != null) UpdateStage.AVAILABLE else UpdateStage.IDLE,
@@ -357,6 +502,43 @@ class UpdateController(
                 errorMessage = null,
                 showMeteredWarning = false
             )
+        }
+    }
+
+    fun dismissMeteredWarning() {
+        _state.update { it.copy(showMeteredWarning = false) }
+    }
+
+    fun resetState() {
+        activeJob?.cancel()
+        stopNetworkObserver()
+        repository.clearStagedApk()
+        _state.update {
+            it.copy(
+                stage = if (it.availableRelease != null) UpdateStage.AVAILABLE else UpdateStage.IDLE,
+                downloadedBytes = 0L,
+                totalBytes = 0L,
+                waitingForNetwork = false,
+                errorMessage = null,
+                showMeteredWarning = false
+            )
+        }
+    }
+
+    private fun playSound(customCallback: (() -> Unit)?, @RawRes rawRes: Int) {
+        if (customCallback != null) {
+            runCatching { customCallback() }
+            return
+        }
+        if (rawRes == 0) return
+        runCatching {
+            val player = MediaPlayer.create(appContext, rawRes) ?: return
+            player.setOnCompletionListener { mp -> runCatching { mp.release() } }
+            player.setOnErrorListener { mp, _, _ ->
+                runCatching { mp.release() }
+                true
+            }
+            player.start()
         }
     }
 

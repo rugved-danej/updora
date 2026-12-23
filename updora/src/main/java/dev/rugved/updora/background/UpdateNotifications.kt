@@ -1,11 +1,16 @@
 package dev.rugved.updora.background
 
+import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import dev.rugved.updora.core.ReleaseAsset
 import dev.rugved.updora.core.UpdateConfig
 
@@ -18,7 +23,10 @@ class UpdateNotifications(
         context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     }
 
+    fun hasNotificationPermission(): Boolean = hasNotificationPermission(context)
+
     fun showUpdateAvailable(release: ReleaseAsset) {
+        if (!hasNotificationPermission()) return
         ensureChannel()
         val launchIntent = context.packageManager
             .getLaunchIntentForPackage(context.packageName)
@@ -50,9 +58,10 @@ class UpdateNotifications(
                 NotificationCompat.BigTextStyle().bigText(
                     buildString {
                         append("${config.strings.notificationBodyPrefix} ${release.version}")
-                        if (release.notes.isNotBlank()) {
+                        val cleanPreview = stripMarkdownForPreview(release.notes)
+                        if (cleanPreview.isNotBlank()) {
                             append("\n")
-                            append(release.notes.take(180))
+                            append(cleanPreview)
                         }
                     }
                 )
@@ -83,5 +92,41 @@ class UpdateNotifications(
     companion object {
         const val EXTRA_TRIGGER_UPDATE_CHECK = "dev.rugved.updora.EXTRA_TRIGGER_UPDATE_CHECK"
         const val EXTRA_UPDATE_VERSION = "dev.rugved.updora.EXTRA_UPDATE_VERSION"
+
+        /** Returns `true` when the app can post update notifications on the current Android version. */
+        fun hasNotificationPermission(context: Context): Boolean {
+            if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                return ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+            }
+            return true
+        }
+
+        private val HEADING_REGEX = Regex("(?m)^\\s{0,3}#{1,6}\\s+")
+        private val BULLET_REGEX = Regex("(?m)^\\s*[-*+]\\s+")
+        private val LINK_REGEX = Regex("\\[([^\\]]+)]\\([^)]+\\)")
+        private val DECORATION_REGEX = Regex("(\\*\\*|__|~~|`)")
+        private val MULTI_NEWLINE_REGEX = Regex("\\n{2,}")
+
+        internal fun stripMarkdownForPreview(raw: String, maxChars: Int = 180): String {
+            if (raw.isBlank()) return ""
+            val cleaned = raw
+                .replace("\r\n", "\n")
+                .replace(LINK_REGEX, "$1")
+                .replace(HEADING_REGEX, "")
+                .replace(BULLET_REGEX, "• ")
+                .replace(DECORATION_REGEX, "")
+                .replace(MULTI_NEWLINE_REGEX, "\n")
+                .lines()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .joinToString("\n")
+                .trim()
+            if (cleaned.length <= maxChars) return cleaned
+            return cleaned.take((maxChars - 3).coerceAtLeast(1)).trimEnd() + "..."
+        }
     }
 }

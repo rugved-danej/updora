@@ -1,6 +1,10 @@
 package dev.rugved.updora.engine
 
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.os.Build
 import dev.rugved.updora.core.ChangelogEntry
 import dev.rugved.updora.core.ReleaseAsset
 import dev.rugved.updora.core.ReleaseChannel
@@ -217,6 +221,76 @@ class UpdateRepository(
             tempFile.delete()
         }
         downloadedApk
+    }
+
+    /**
+     * Streams [release] directly into an Android [PackageInstaller.Session] without
+     * writing any APK file into app data or cache storage, verifying SHA-256 on the fly.
+     */
+    suspend fun streamInstallToSession(
+        release: ReleaseAsset,
+        onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit
+    ): Unit = withContext(Dispatchers.IO) {
+        clearStagedApk()
+        val req = Request.Builder()
+            .url(release.downloadUrl)
+            .header("User-Agent", config.userAgent)
+            .build()
+
+        config.httpClient.newCall(req).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw IOException("Update download failed (HTTP ${response.code})")
+            }
+            val contentLength = response.body.contentLength()
+            val total = if (contentLength > 0L) contentLength else release.sizeBytes
+            val pkgInstaller = appContext.packageManager.packageInstaller
+            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+            if (total > 0L) params.setSize(total)
+
+            val sessionId = pkgInstaller.createSession(params)
+            var committed = false
+            try {
+                pkgInstaller.openSession(sessionId).use { session ->
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    val writeSize = if (total > 0L) total else -1L
+                    var readTotal = 0L
+                    val buffer = ByteArray(64 * 1024)
+                    session.openWrite("update.apk", 0, writeSize).use { out ->
+                        response.body.byteStream().use { input ->
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read <= 0) break
+                                out.write(buffer, 0, read)
+                                digest.update(buffer, 0, read)
+                                readTotal += read
+                                onProgress(readTotal, total)
+                            }
+                        }
+                        session.fsync(out)
+                    }
+
+                    val computedSha = digest.digest().joinToString("") { "%02x".format(it) }
+                    if (!release.sha256.isNullOrBlank() && !computedSha.equals(release.sha256, ignoreCase = true)) {
+                        throw IOException("Update checksum mismatch")
+                    }
+
+                    val callbackIntent = Intent("${appContext.packageName}.UPDATE_INSTALL_STATUS")
+                        .setPackage(appContext.packageName)
+                    val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+                    } else {
+                        PendingIntent.FLAG_UPDATE_CURRENT
+                    }
+                    val pending = PendingIntent.getBroadcast(appContext, sessionId, callbackIntent, flags)
+                    session.commit(pending.intentSender)
+                    committed = true
+                }
+            } finally {
+                if (!committed) {
+                    runCatching { pkgInstaller.abandonSession(sessionId) }
+                }
+            }
+        }
     }
 
     fun hasDownloadedApk(): Boolean = downloadedApk.exists() && downloadedApk.length() > 1024L

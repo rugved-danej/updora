@@ -68,6 +68,7 @@ class UpdateInstaller(
                     session.fsync(out)
                 }
                 val callbackIntent = Intent("${context.packageName}.UPDATE_INSTALL_STATUS")
+                    .setPackage(context.packageName)
                 val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
                 } else {

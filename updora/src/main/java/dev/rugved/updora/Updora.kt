@@ -3,6 +3,7 @@ package dev.rugved.updora
 import android.content.Context
 import dev.rugved.updora.background.UpdateCheckWorker
 import dev.rugved.updora.background.UpdateWorkerBridge
+import dev.rugved.updora.background.WorkerSnapshotStore
 import dev.rugved.updora.core.AutoUpdatePolicy
 import dev.rugved.updora.core.ChangelogMode
 import dev.rugved.updora.core.InstallStrategy
@@ -38,7 +39,7 @@ object Updora {
         policyProvider: () -> AutoUpdatePolicy = { AutoUpdatePolicy.WIFI_ONLY },
         interval: UpdateCheckInterval = UpdateCheckInterval.DAILY,
         changelogMode: ChangelogMode = ChangelogMode.AUTO,
-        installStrategy: InstallStrategy = InstallStrategy.SYSTEM_INSTALLER,
+        installStrategy: InstallStrategy = InstallStrategy.PACKAGE_INSTALLER_SESSION,
         enableBackgroundChecks: Boolean = true,
         configure: (UpdateConfig) -> UpdateConfig = { it }
     ): UpdateController {
@@ -53,7 +54,11 @@ object Updora {
             changelogMode = changelogMode,
             installStrategy = installStrategy
         )
-        return create(context, configure(base), enableBackgroundChecks, interval)
+        val finalConfig = configure(base)
+        if (enableBackgroundChecks) {
+            WorkerSnapshotStore.saveGitHub(context, owner, repo, finalConfig)
+        }
+        return create(context, finalConfig, enableBackgroundChecks, interval)
     }
 
     /** Creates an [UpdateController] backed by a static JSON manifest shared with `updora`. */
@@ -64,7 +69,7 @@ object Updora {
         appName: String,
         changelogUrl: String? = null,
         changelogMode: ChangelogMode = ChangelogMode.AUTO,
-        installStrategy: InstallStrategy = InstallStrategy.SYSTEM_INSTALLER,
+        installStrategy: InstallStrategy = InstallStrategy.PACKAGE_INSTALLER_SESSION,
         enableBackgroundChecks: Boolean = true,
         interval: UpdateCheckInterval = UpdateCheckInterval.DAILY,
         configure: (UpdateConfig) -> UpdateConfig = { it }
@@ -78,7 +83,11 @@ object Updora {
             changelogMode = changelogMode,
             installStrategy = installStrategy
         )
-        return create(context, configure(base), enableBackgroundChecks, interval)
+        val finalConfig = configure(base)
+        if (enableBackgroundChecks) {
+            WorkerSnapshotStore.saveManifest(context, manifestUrl, changelogUrl, finalConfig)
+        }
+        return create(context, finalConfig, enableBackgroundChecks, interval)
     }
 
     /** Low-level factory when you supply a full custom [UpdateConfig]. */

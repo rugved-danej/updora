@@ -1,6 +1,8 @@
 package dev.rugved.updora.core
 
+import androidx.annotation.RawRes
 import dev.rugved.updora.changelog.ChangelogParser
+import dev.rugved.updora.extension.UpdoraExtension
 import dev.rugved.updora.changelog.MarkdownChangelogParser
 import dev.rugved.updora.source.ReleaseSource
 import okhttp3.OkHttpClient
@@ -41,6 +43,19 @@ data class UpdateStrings(
     val notificationBodyPrefix: String = "Version"
 )
 
+/**
+ * Optional sound hooks played when an update is found or an installation completes.
+ *
+ * Provide either raw audio resources ([updateAvailableRes] / [updateCompletedRes])
+ * or custom callbacks ([onUpdateAvailable] / [onUpdateCompleted]) for full control.
+ */
+data class UpdateSoundConfig(
+    @RawRes val updateAvailableRes: Int = 0,
+    @RawRes val updateCompletedRes: Int = 0,
+    val onUpdateAvailable: (() -> Unit)? = null,
+    val onUpdateCompleted: (() -> Unit)? = null
+)
+
 /** Full configuration for an Updora instance. Most users can start via `dev.rugved.updora.Updora`. */
 data class UpdateConfig(
     val appName: String,
@@ -55,13 +70,16 @@ data class UpdateConfig(
     val versionComparator: VersionComparator = SemVerComparator,
     val changelogParser: ChangelogParser = MarkdownChangelogParser,
     val changelogMode: ChangelogMode = ChangelogMode.AUTO,
-    val installStrategy: InstallStrategy = InstallStrategy.SYSTEM_INSTALLER,
+    val installStrategy: InstallStrategy = InstallStrategy.PACKAGE_INSTALLER_SESSION,
     val resultReuseWindowMs: Long = 15_000L,
     val stagingFileName: String = "app_update.apk",
     val notificationChannelId: String = "app_updates",
     val notificationIconRes: Int = 0,
     val notificationId: Int = 4201,
     val strings: UpdateStrings = UpdateStrings(),
+    val sounds: UpdateSoundConfig = UpdateSoundConfig(),
+    val extensionsDirectory: File? = null,
+    val extensions: List<UpdoraExtension> = emptyList(),
     val stagingDirectoryProvider: ((cacheDir: File) -> File)? = null
 ) {
     companion object {

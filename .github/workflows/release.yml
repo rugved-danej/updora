@@ -52,7 +52,7 @@ jobs:
           if-no-files-found: error
 
   linux-packages:
-    name: Build Web, Linux, Dart, Go, Rust & C++ (Packages + Executables)
+    name: Build Web, Linux GUI & Cross-Language SDK Packages
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
@@ -68,21 +68,12 @@ jobs:
         with:
           python-version: '3.13'
 
-      - name: Set up Dart SDK
-        uses: dart-lang/setup-dart@v1
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: '1.23'
-          cache: false
-
-      - name: Package SDKs & compile standalone executables
+      - name: Package SDKs & build GUI apps (Web & Linux)
         run: |
           set -euo pipefail
           mkdir -p dist
 
-          # Web (JS/TS npm tarball + standalone offline HTML app)
+          # Web (npm tarball + standalone offline browser GUI app)
           node --test sdks/web/test.mjs
           npm pack ./sdks/web --pack-destination dist
           mv dist/updora-*.tgz "dist/updora-web-${RELEASE_TAG}.tgz"
@@ -94,7 +85,7 @@ jobs:
             fs.writeFileSync('dist/updora-sample-web-${RELEASE_TAG}.html', html, 'utf8');
           "
 
-          # Linux (Python SDK archive + standalone PyInstaller executable)
+          # Linux (Python SDK archive + standalone Tkinter GUI executable)
           python3 -m unittest discover -s sdks/linux/tests -p "test_*.py" -v
           bash -n sdks/linux/cli/update.sh sdks/apple/macos/cli/update.sh
           tar --exclude='__pycache__' --exclude='*.pyc' -czf "dist/updora-linux-${RELEASE_TAG}.tar.gz" -C sdks linux
@@ -114,27 +105,12 @@ jobs:
             examples/linux-sample/main.py
           "./dist/updora-sample-linux-x86_64-${RELEASE_TAG}" --cli
 
-          # Dart / Flutter SDK archive + standalone Linux AOT executable
+          # Headless core SDK packages (Dart/Flutter, Go, Rust, C++20/C ABI)
           tar --exclude='.dart_tool' -czf "dist/updora-dart-${RELEASE_TAG}.tar.gz" -C sdks dart
-          (cd examples/dart-sample && dart pub get && dart compile exe bin/main.dart -o "${GITHUB_WORKSPACE}/dist/updora-sample-dart-linux-x86_64-${RELEASE_TAG}")
-          "./dist/updora-sample-dart-linux-x86_64-${RELEASE_TAG}"
-
-          # Go module archive + native executables for Linux, Windows & macOS
           tar -czf "dist/updora-go-${RELEASE_TAG}.tar.gz" -C sdks go
-          (cd examples/go-sample \
-            && go build -o "${GITHUB_WORKSPACE}/dist/updora-sample-go-linux-x86_64-${RELEASE_TAG}" . \
-            && GOOS=windows GOARCH=amd64 go build -o "${GITHUB_WORKSPACE}/dist/updora-sample-go-windows-x64-${RELEASE_TAG}.exe" . \
-            && GOOS=darwin GOARCH=arm64 go build -o "${GITHUB_WORKSPACE}/dist/updora-sample-go-macos-arm64-${RELEASE_TAG}" .)
-          "./dist/updora-sample-go-linux-x86_64-${RELEASE_TAG}"
-
-          # Rust crate archive + native Linux executable
           cargo package --manifest-path sdks/rust/Cargo.toml --no-verify --allow-dirty
           cp sdks/rust/target/package/updora-*.crate "dist/updora-rust-${RELEASE_TAG}.crate"
-          cargo build --release --manifest-path examples/rust-sample/Cargo.toml
-          cp examples/rust-sample/target/release/updora-rust-sample "dist/updora-sample-rust-linux-x86_64-${RELEASE_TAG}"
-          "./dist/updora-sample-rust-linux-x86_64-${RELEASE_TAG}"
 
-          # C++20 / C ABI (Linux x86_64 libraries + headers + sample executable)
           STAGE="$(mktemp -d)"
           mkdir -p "${STAGE}/include" "${STAGE}/lib"
           cp sdks/cpp/include/* "${STAGE}/include/"
@@ -144,8 +120,6 @@ jobs:
           rm -f "${STAGE}/c_api.o"
           tar -czf "dist/updora-cpp-linux-x86_64-${RELEASE_TAG}.tar.gz" -C "${STAGE}" include lib
           rm -rf "${STAGE}"
-          c++ -std=c++20 -O2 -Wall -Wextra -Isdks/cpp/include sdks/cpp/src/c_api.cpp examples/cpp-sample/main.cpp -o "dist/updora-sample-cpp-linux-x86_64-${RELEASE_TAG}"
-          "./dist/updora-sample-cpp-linux-x86_64-${RELEASE_TAG}"
 
       - name: Upload Linux/cross-language artifacts
         uses: actions/upload-artifact@v7
@@ -155,7 +129,7 @@ jobs:
           if-no-files-found: error
 
   windows:
-    name: Build Windows (.NET NuGet, WPF Zip & .exe Binaries)
+    name: Build Windows (.NET NuGet, WPF Bundle & GUI .exe)
     runs-on: windows-latest
     steps:
       - name: Checkout source
@@ -166,7 +140,7 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
-      - name: Test, pack NuGet, bundle WPF & compile Windows executables
+      - name: Test, pack NuGet, bundle WPF & compile WPF GUI .exe
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -190,11 +164,6 @@ jobs:
           Write-Host $out
           if ($LASTEXITCODE -ne 0) { throw "Windows sample --cli exited with $LASTEXITCODE" }
 
-          # Native Rust Windows sample executable
-          cargo build --release --manifest-path examples/rust-sample/Cargo.toml
-          Copy-Item "examples/rust-sample/target/release/updora-rust-sample.exe" "dist/updora-sample-rust-windows-x64-$tag.exe"
-          & "dist/updora-sample-rust-windows-x64-$tag.exe"
-
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v7
         with:
@@ -203,38 +172,76 @@ jobs:
           if-no-files-found: error
 
   apple:
-    name: Build iOS, macOS (Swift), Rust & C++ (macOS Binaries)
+    name: Build iOS & macOS (Swift Packages, .app Bundles & C++ macOS)
     runs-on: macos-latest
     steps:
       - name: Checkout source
         uses: actions/checkout@v6
 
-      - name: Test Swift packages & build Apple/native executables
+      - name: Test Swift packages & build GUI .app bundles
         run: |
           set -euo pipefail
           mkdir -p dist
+          VER="${RELEASE_TAG#v}"
           swift test --package-path sdks/apple/ios
           swift test --package-path sdks/apple/macos
           tar --exclude='.build' --exclude='.swiftpm' -czf "dist/updora-ios-${RELEASE_TAG}.tar.gz" -C sdks/apple ios
           tar --exclude='.build' --exclude='.swiftpm' -czf "dist/updora-macos-${RELEASE_TAG}.tar.gz" -C sdks/apple macos
 
-          # macOS native Swift sample executable
+          # macOS SwiftUI GUI .app bundle
           swift build -c release --package-path examples/macos-sample
-          cp examples/macos-sample/.build/release/App "dist/updora-sample-macos-arm64-${RELEASE_TAG}"
-          "./dist/updora-sample-macos-arm64-${RELEASE_TAG}"
+          MAC_APP="${RUNNER_TEMP}/mac-bundle/UpdoraSample.app"
+          mkdir -p "${MAC_APP}/Contents/MacOS"
+          cp examples/macos-sample/.build/release/App "${MAC_APP}/Contents/MacOS/App"
+          chmod +x "${MAC_APP}/Contents/MacOS/App"
+          cat > "${MAC_APP}/Contents/Info.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleExecutable</key><string>App</string>
+            <key>CFBundleIdentifier</key><string>dev.rugved.updora.sample.macos</string>
+            <key>CFBundleName</key><string>UpdoraSample</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>${VER}</string>
+            <key>CFBundleVersion</key><string>1</string>
+            <key>LSMinimumSystemVersion</key><string>13.0</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          PLIST
+          "${MAC_APP}/Contents/MacOS/App" --cli
+          ditto -c -k --keepParent "${MAC_APP}" "dist/updora-sample-macos-arm64-${RELEASE_TAG}.zip"
 
-          # iOS unsigned Simulator binary (real-device .ipa requires Apple signing certs)
+          # iOS SwiftUI GUI Simulator .app bundle (real-device .ipa requires Apple signing certs)
           (cd examples/ios-sample && xcodebuild -scheme IosSample -destination 'generic/platform=iOS Simulator' -configuration Release -derivedDataPath "${RUNNER_TEMP}/ios-dd" CODE_SIGNING_ALLOWED=NO build)
           IOS_BIN="$(find "${RUNNER_TEMP}/ios-dd/Build/Products/Release-iphonesimulator" -maxdepth 2 -type f -name App | head -n 1)"
           test -n "${IOS_BIN}" && test -f "${IOS_BIN}"
-          tar -czf "dist/updora-sample-ios-sim-${RELEASE_TAG}.tar.gz" -C "$(dirname "${IOS_BIN}")" "$(basename "${IOS_BIN}")"
+          IOS_APP="${RUNNER_TEMP}/ios-bundle/UpdoraSample.app"
+          mkdir -p "${IOS_APP}"
+          cp "${IOS_BIN}" "${IOS_APP}/App"
+          chmod +x "${IOS_APP}/App"
+          cat > "${IOS_APP}/Info.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleExecutable</key><string>App</string>
+            <key>CFBundleIdentifier</key><string>dev.rugved.updora.sample.ios</string>
+            <key>CFBundleName</key><string>UpdoraSample</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>${VER}</string>
+            <key>CFBundleVersion</key><string>1</string>
+            <key>LSRequiresIPhoneOS</key><true/>
+            <key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
+            <key>UILaunchScreen</key><dict/>
+            <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
+          </dict>
+          </plist>
+          PLIST
+          ditto -c -k --keepParent "${IOS_APP}" "dist/updora-sample-ios-sim-${RELEASE_TAG}.zip"
 
-          # Rust native macOS arm64 sample executable
-          cargo build --release --manifest-path examples/rust-sample/Cargo.toml
-          cp examples/rust-sample/target/release/updora-rust-sample "dist/updora-sample-rust-macos-arm64-${RELEASE_TAG}"
-          "./dist/updora-sample-rust-macos-arm64-${RELEASE_TAG}"
-
-          # C++20 / C ABI (macOS arm64 dynamic + static libraries + headers + sample executable)
+          # C++20 / C ABI (macOS arm64 dynamic + static libraries + headers)
           STAGE="$(mktemp -d)"
           mkdir -p "${STAGE}/include" "${STAGE}/lib"
           cp sdks/cpp/include/* "${STAGE}/include/"
@@ -244,8 +251,6 @@ jobs:
           rm -f "${STAGE}/c_api.o"
           tar -czf "dist/updora-cpp-macos-arm64-${RELEASE_TAG}.tar.gz" -C "${STAGE}" include lib
           rm -rf "${STAGE}"
-          c++ -std=c++20 -O2 -Wall -Wextra -Isdks/cpp/include sdks/cpp/src/c_api.cpp examples/cpp-sample/main.cpp -o "dist/updora-sample-cpp-macos-arm64-${RELEASE_TAG}"
-          "./dist/updora-sample-cpp-macos-arm64-${RELEASE_TAG}"
 
       - name: Upload Apple artifacts
         uses: actions/upload-artifact@v7
@@ -284,12 +289,12 @@ jobs:
             --asset "web=dist/updora-sample-web-${TAG}.html" \
             --asset "linux=dist/updora-sample-linux-x86_64-${TAG}" \
             --asset "windows=dist/updora-sample-windows-x64-${TAG}.exe" \
-            --asset "ios=dist/updora-sample-ios-sim-${TAG}.tar.gz" \
-            --asset "macos=dist/updora-sample-macos-arm64-${TAG}" \
-            --asset "dart=dist/updora-sample-dart-linux-x86_64-${TAG}" \
-            --asset "go=dist/updora-sample-go-linux-x86_64-${TAG}" \
-            --asset "rust=dist/updora-sample-rust-linux-x86_64-${TAG}" \
-            --asset "cpp=dist/updora-sample-cpp-linux-x86_64-${TAG}" \
+            --asset "macos=dist/updora-sample-macos-arm64-${TAG}.zip" \
+            --asset "ios=dist/updora-sample-ios-sim-${TAG}.zip" \
+            --asset "dart=dist/updora-dart-${TAG}.tar.gz" \
+            --asset "go=dist/updora-go-${TAG}.tar.gz" \
+            --asset "rust=dist/updora-rust-${TAG}.crate" \
+            --asset "cpp=dist/updora-cpp-linux-x86_64-${TAG}.tar.gz" \
             --out "dist/update-manifest.json"
           (cd dist && sha256sum $(ls -1 | grep -v '^SHA256SUMS\.txt$' | sort) > SHA256SUMS.txt)
           cat dist/SHA256SUMS.txt

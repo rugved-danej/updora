@@ -13,6 +13,7 @@ Updora ships zero-dependency update clients for **Android**, **Web**, **iOS**, *
 | **macOS** | Alpha | `ios/` & `macos/` | Swift Package Manager (`.macOS(.v13)`) or `macos/updora-macos.sh` | `.dmg`, `.pkg`, `.zip` (universal / `arm64` / `x86_64`) |
 | **Windows (.NET / PowerShell)** | Alpha | `windows/` | `windows/Updora.csproj` or `windows/update.ps1` | `.exe`, `.msi`, `.msix`, `.zip` |
 | **Linux** | Alpha | `linux/` | `linux/updora.py` (Python stdlib) or `linux/updora.sh` | `.AppImage`, `.deb`, `.rpm`, `.tar.gz` |
+| **Rust** | Alpha | `rust/` | `rust/Cargo.toml` (`updora` crate) | Native binaries (`x86_64`, `aarch64`), Wasm |
 
 ## Changelog Source Modes
 
@@ -81,4 +82,17 @@ from updora import check_github, download_and_verify
 update, entries = check_github("rugved-danej", "my-app", "1.0.0", changelog_mode="release_notes_only")
 if update:
     file_path = download_and_verify(update, "/tmp/updora")
+```
+
+### Rust
+```rust
+use std::path::PathBuf;
+use updora::{ExtensionHost, SemVer};
+
+let current = SemVer::parse("1.0.0").unwrap();
+let latest = SemVer::parse("1.2.0").unwrap();
+assert!(latest > current);
+
+let host = ExtensionHost::new(Some(PathBuf::from("./extensions")));
+println!("Loaded {} extension files", host.discovered_files().len());
 ```

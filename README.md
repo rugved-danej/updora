@@ -49,11 +49,13 @@ updora/
 │       ├── core/                   # SemVer 2.0.0, UpdateConfig, UpdateModels
 │       ├── source/                 # ReleaseSource, GitHubReleaseSource, JsonReleaseSource
 │       ├── engine/                 # UpdateRepository, UpdateController, UpdateInstaller
+│       ├── extension/              # Unrestricted UpdoraExtension & UpdoraExtensionHost
 │       ├── background/             # WorkManager worker & update notifications
 │       ├── changelog/              # Markdown changelog & release-notes parser
 │       └── ui/                     # UpdoraTheme, WavyProgressRing, Timeline, Dialogs, Previews
 ├── sample/                         # Interactive playground APK (offline demo + live check + theme switcher)
 ├── web/                            # updora: zero-dependency ESM helper for PWAs, WebViews & Electron
+├── rust/                           # Zero-dependency Rust crate (SemVer, ReleaseAsset, ExtensionHost)
 ├── schemas/                        # Shared manifest.schema.json
 ├── scripts/                        # semver.sh & manifest.mjs
 ├── docs/                           # Guides (android.md, web.md, semver.md) & media assets
@@ -106,20 +108,33 @@ val updater = Updora.github(
 )
 ```
 
-### 2. Show the banner and dialog in Compose
+### 2. Show the top in-app notification, floating dock, and update sheet in Compose
 
 ```kotlin
 val state by updater.state.collectAsState()
 var showDialog by remember { mutableStateOf(false) }
+var showTopNotif by remember { mutableStateOf(true) }
 
-LaunchedEffect(Unit) { updater.checkOnLaunchIfEnabled() }
-
-if (state.hasUpdate) {
-    UpdateAvailableBanner(
-        state = state,
-        onClick = { showDialog = true }
-    )
+LaunchedEffect(Unit) {
+    if (!updater.handleIntent(intent) { showDialog = true }) {
+        updater.checkOnLaunchIfEnabled()
+    }
 }
+
+// Top in-app notification (auto-dismisses after 6s; tap to update)
+UpdateInAppNotification(
+    visible = showTopNotif && state.hasUpdate && !showDialog,
+    state = state,
+    onClick = { showTopNotif = false; showDialog = true },
+    onDismiss = { showTopNotif = false }
+)
+
+// Floating dock when minimized during download or install
+UpdateFloatingDock(
+    state = if (!showDialog) state else null,
+    onClick = { showDialog = true },
+    onCancelDownload = { updater.cancelDownload() }
+)
 
 if (showDialog) {
     UpdateSheetDialog(
@@ -132,6 +147,8 @@ if (showDialog) {
         onRetryCheck = { updater.checkForUpdate(autoTriggered = false) },
         onLoadOlder = { updater.loadOlderChangelog() },
         onDismissMetered = { updater.dismissMeteredWarning() },
+        onCancelDownload = { updater.cancelDownload() },
+        onMinimize = { showDialog = false },
         onDismiss = {
             updater.resetOlderChangelog()
             showDialog = false
@@ -140,7 +157,7 @@ if (showDialog) {
 }
 ```
 
-### 3. Customize colors or match Material You
+### 3. Customize colors, sounds, strings, or install strategy
 
 ```kotlin
 // Default: OLED obsidian black (#080808) + crisp white (#FFFFFF)
@@ -149,12 +166,29 @@ UpdoraTheme(colors = UpdoraColors.obsidian()) { /* ... */ }
 // Light monochrome
 UpdoraTheme(colors = UpdoraColors.light()) { /* ... */ }
 
-// Custom accent color
+// Custom accent color or host Material 3 scheme
 UpdoraTheme(colors = UpdoraColors.obsidian(accent = Color(0xFF22C55E))) { /* ... */ }
-
-// Follow your host app's Material 3 theme
 UpdoraTheme(colors = UpdoraColors.fromMaterialScheme(MaterialTheme.colorScheme)) { /* ... */ }
+
+// Optional sound hooks & full string localization
+val updater = Updora.github(
+    context = this,
+    owner = "rugved-danej",
+    repo = "my-app",
+    currentVersion = BuildConfig.VERSION_NAME
+) { config ->
+    config.copy(
+        sounds = UpdateSoundConfig(
+            updateAvailableRes = R.raw.update_chime,
+            updateCompletedRes = R.raw.update_done
+        ),
+        strings = UpdateStrings(updateAvailableTitle = "Update ready"),
+        extensionsDirectory = File(filesDir, "updora-extensions")
+    )
+}
 ```
+
+Drop `.updora.json` / `.json` manifests or `.jar` / `.apk` / `.dex` modules into `extensionsDirectory`, or register `UpdoraExtension` implementations at runtime with full access to `UpdateController`, `ReleaseSource`, `UpdateThemeSpec`, `UpdateStrings`, lifecycle hooks, and `ExtraSheetContent` Compose UI.
 
 ### 4. Required manifest permissions & `FileProvider`
 
@@ -214,12 +248,15 @@ Beyond Android and Web, Updora includes lightweight, zero-dependency **Alpha** c
 | **macOS** | Alpha | [`ios/`](ios/) & [`macos/`](macos/) | Swift Package Manager (`.macOS(.v13)`) or `macos/updora-macos.sh` |
 | **Windows (.NET 8 / PowerShell)** | Alpha | [`windows/`](windows/) | `Updora.csproj` (`UpdoraClient.cs`) or `update.ps1` |
 | **Linux** | Alpha | [`linux/`](linux/) | `updora.py` (Python stdlib) or `updora.sh` (`curl` + `jq`) |
+| **Rust** | Alpha | [`rust/`](rust/) | `rust/Cargo.toml` (`SemVer`, `ExtensionHost`, `UpdoraExtension`) |
 
 See [`docs/platforms.md`](docs/platforms.md) for the unified multi-platform JSON manifest and code examples.
 
 ---
 
-## Built-in SemVer 2.0.0 & Automated Releases
+## Repository SemVer & Automated Releases
+
+> Note: Updora's automated SemVer workflows (`auto-semver.yml`, `version.properties`, `scripts/semver.sh`) manage versioning for **this Updora repository** itself. Host apps using the Updora library are never locked to SemVer and can pass any custom `VersionComparator` via `UpdateConfig.versionComparator`.
 
 Both Android (`SemVer.kt`) and Web (`web/updora.js`) include full SemVer parsing, precedence ordering, and Conventional Commit classification:
 
@@ -253,9 +290,9 @@ Download `updora-sample-vX.Y.Z.apk` from [Releases](https://github.com/rugved-da
 ```
 
 The playground includes:
-- **Simulate Full Update Flow** (works offline: try the timeline, wavy ring, pulsing logo, and checkmark instantly)
-- **Live GitHub Check** (Stable / Pre-release channels + auto-update policies)
-- **Runtime Theme Switcher** (`Obsidian`, `Light`, `Emerald`, `Crimson`, `Amber`, `Ocean`)
+- **Simulate Full Update Flow** (works offline: try the timeline, interactive category filter pills, wavy ring, floating dock minimize, pulsing logo, and checkmark instantly)
+- **Live GitHub Check** (Stable / Pre-release channels, `ChangelogMode`, + auto-update policies)
+- **Runtime Theme Switcher** (`Dark` and `Light` inbuilt presets + custom accent hex & live JSON UI spec)
 
 ---
 

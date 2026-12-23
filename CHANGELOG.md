@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.1.0] (2026-12-23)
+
+- docs(meta): finalize cross-platform metadata, schemas, and guides for main
+- ci: run automated test suites for Dart, Go, and C++ alongside all platform jobs
+- feat(sdks): add zero-dependency Dart/Flutter, Go, and C++20/C ABI SDKs with tests
+- fix(windows): exclude WPF and test projects from core Updora.csproj compilation
+- ci: add full 7-platform test workflows and graduate cross-platform docs
+- feat(linux): add unified Tkinter desktop UI, plugin host, and Python test suite
+- feat(windows): add unified desktop WPF UI, extensions, and xUnit test suite
+- feat(apple): unify iOS mobile UI with Android and add macOS desktop UI + Swift tests
+- ci: publish packages only when a GitHub Release is published
+- docs: update README, platforms guide, and changelog
+- test(updora): add unit tests for notification previews, config overrides, and extensions
+- feat(ui): add top notification, floating dock, interactive filters, and sheet polish
+- feat(extensions): add unrestricted folder-based extension system and Rust crate
+- feat(engine): add zero-storage session install, sound hooks, and notification intent handler
+
 ## [1.0.1] (2026-12-23)
 
 - fix(web): add npm package README and chain release workflows cleanly

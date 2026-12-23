@@ -181,8 +181,10 @@ public struct ChangelogTimelineView: View {
                     releaseRow(entry: entry, isFirst: index == 0, isLast: index == filteredEntries.count - 1)
                 }
             }
+            .frame(maxWidth: 720)
             .padding(.horizontal, 20)
             .padding(.vertical, 8)
+            .frame(maxWidth: .infinity)
         }
     }
 

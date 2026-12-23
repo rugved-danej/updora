@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -593,8 +594,14 @@ fun UpdateSheetContent(
                     Modifier
                         .fillMaxWidth()
                         .windowInsetsPadding(WindowInsets.navigationBars)
-                }
+                },
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                Column(
+                    modifier = (if (isFull) Modifier.weight(1f) else Modifier)
+                        .fillMaxWidth()
+                        .widthIn(max = 720.dp)
+                ) {
                 if (isBottomSheet) {
                     Box(
                         modifier = Modifier
@@ -956,6 +963,7 @@ fun UpdateSheetContent(
                     }
                 }
             }
+                }
         }
     }
     }

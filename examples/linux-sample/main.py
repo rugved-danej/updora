@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runnable Updora Linux example app using the unified Desktop UI (Tkinter) or --cli mode."""
+"""Runnable Updora Linux example app using the unified responsive Desktop UI (Tkinter) or --cli mode."""
 
 import os
 import sys
@@ -8,6 +8,8 @@ SDK_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "
 sys.path.insert(0, SDK_ROOT)
 
 from updora import (
+    ChangelogEntry,
+    ChangelogSection,
     DESKTOP_THEMES,
     ReleaseAsset,
     from_release_notes,
@@ -26,23 +28,45 @@ def main() -> None:
         page_url="https://github.com/rugved-danej/updora/releases",
         size_bytes=18_500_000,
         sha256=None,
-        notes="### Features\n- Unified Linux, macOS, and Windows Desktop UI\n### Security\n- SHA-256 verified downloads",
+        notes=(
+            "### Features\n"
+            "- Unified mobile and desktop UI with timeline rail and section cards\n"
+            "- Responsive layout across compact windows, laptops, tablets, and 4K displays\n"
+            "- Animated wavy circular progress ring and floating pill dock\n"
+            "### Improvements\n"
+            "- Adaptive spacing and dynamic progress ring scaling on window resize\n"
+            "### Security\n"
+            "- SHA-256 verified downloads"
+        ),
         is_prerelease=False,
         published_at="2026-12-23T08:00:00Z",
     )
-    entries = [from_release_notes(release)]
+    older = ChangelogEntry(
+        version="1.1.1",
+        date="2026-12-21",
+        is_prerelease=False,
+        sections=[
+            ChangelogSection("Bug Fixes", ["Fixed window sizing on smaller displays"]),
+            ChangelogSection("Performance", ["Reduced memory footprint during update checks"]),
+        ],
+        raw_notes="",
+    )
+    entries = [from_release_notes(release), older]
 
     if "--cli" in sys.argv:
         print(
             f"Updora Linux Example | Update: {is_newer(release.version, current)} | "
-            f"Sections: {len(entries[0].sections)} | Theme bg: {DESKTOP_THEMES['dark']['background']}"
+            f"Releases: {len(entries)} | Theme bg: {DESKTOP_THEMES['dark']['background']}"
         )
         return
 
+    import time
+
     def simulate_download(on_progress):
         total = release.size_bytes
-        for step in range(1, 21):
-            on_progress(int(total * step / 20), total)
+        for step in range(1, 26):
+            on_progress(int(total * step / 25), total)
+            time.sleep(0.08)
 
     show_updora_desktop_window(
         app_name="Updora Linux Sample",

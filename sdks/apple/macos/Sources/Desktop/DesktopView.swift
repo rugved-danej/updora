@@ -10,6 +10,9 @@ public enum DesktopDefaults {
     public static let preferredExtensions = [".dmg", ".pkg", ".zip"]
     public static let windowWidth: Double = 520
     public static let windowHeight: Double = 660
+    public static let minWindowWidth: Double = 320
+    public static let minWindowHeight: Double = 420
+    public static let maxContentWidth: Double = 720
 }
 
 #if canImport(SwiftUI) && os(macOS)
@@ -18,8 +21,11 @@ import SwiftUI
 public typealias UpdoraDesktopToast = UpdoraInAppNotification
 public typealias UpdoraDesktopDock = UpdoraFloatingDock
 
-/// Unified Desktop Update Window for macOS (identical layout, tokens, wavy ring,
-/// interactive filter pills, top toast, and floating dock shared with Windows & Linux).
+/// Unified, fully responsive Desktop Update Window for macOS that renders the exact
+/// same mobile Updora UI (circular header icon, version-transition summary card,
+/// tone-colored filter pills with icons, vertical timeline rail with halo/node dots,
+/// section icon cards, relative dates, wavy progress ring, installing/completed/failed
+/// stages, top toast, and floating dock) across every window size and monitor resolution.
 public struct UpdoraDesktopWindow: View {
     public let appName: String
     public let currentVersion: String
@@ -37,8 +43,7 @@ public struct UpdoraDesktopWindow: View {
     public let onCancelDownload: (() -> Void)?
     public let onMinimize: (() -> Void)?
     public let onDismiss: () -> Void
-
-    @State private var selectedFilter: SectionKind?
+    public let onToggleTheme: (() -> Void)?
 
     public init(
         appName: String,
@@ -56,7 +61,8 @@ public struct UpdoraDesktopWindow: View {
         onRetry: @escaping () -> Void = {},
         onCancelDownload: (() -> Void)? = nil,
         onMinimize: (() -> Void)? = nil,
-        onDismiss: @escaping () -> Void
+        onDismiss: @escaping () -> Void,
+        onToggleTheme: (() -> Void)? = nil
     ) {
         self.appName = appName
         self.currentVersion = currentVersion
@@ -74,6 +80,7 @@ public struct UpdoraDesktopWindow: View {
         self.onCancelDownload = onCancelDownload
         self.onMinimize = onMinimize
         self.onDismiss = onDismiss
+        self.onToggleTheme = onToggleTheme
     }
 
     private var colors: UpdoraColors {
@@ -95,361 +102,273 @@ public struct UpdoraDesktopWindow: View {
         }
     }
 
-    private var summaryCounts: [(SectionKind, Int)] {
-        var counts: [SectionKind: Int] = [:]
-        for entry in entries {
-            for section in entry.sections {
-                let kind = SectionKind.classify(section.category)
-                counts[kind, default: 0] += section.items.count
-            }
-        }
-        let ordered: [SectionKind] = [.features, .fixes, .security, .breaking, .performance, .improvements]
-        return ordered.compactMap { kind in
-            guard let n = counts[kind], n > 0 else { return nil }
-            return (kind, n)
-        }
-    }
-
-    private var filteredEntries: [ChangelogEntry] {
-        guard let filter = selectedFilter else { return entries }
-        return entries.compactMap { entry in
-            let matching = entry.sections.filter { SectionKind.classify($0.category) == filter }
-            guard !matching.isEmpty else { return nil }
-            return ChangelogEntry(
-                version: entry.version,
-                date: entry.date,
-                isPrerelease: entry.isPrerelease,
-                sections: matching,
-                rawNotes: entry.rawNotes
-            )
-        }
-    }
-
     public var body: some View {
-        VStack(spacing: 0) {
-            // Unified Desktop Window Header
-            HStack(spacing: 12) {
-                ZStack {
-                    Circle()
-                        .fill(colors.accentContainer)
-                        .frame(width: 44, height: 44)
-                    Image(systemName: "arrow.down.circle.fill")
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundColor(colors.onAccentContainer)
-                }
+        GeometryReader { geo in
+            let horizontalPad: CGFloat = geo.size.width < 420 ? 14 : 20
+            let ringSize = min(max(min(geo.size.width, geo.size.height) * 0.42, 128), 220)
+            let innerWidth = min(geo.size.width, DesktopDefaults.maxContentWidth)
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(headerTitle)
-                        .font(.title3.weight(.bold))
-                        .foregroundColor(colors.onBackground)
-                    let ver = release?.version ?? currentVersion
-                    Text("\(appName) · v\(ver)")
-                        .font(.subheadline)
-                        .foregroundColor(colors.onSurfaceVariant)
-                }
+            ZStack {
+                colors.background.ignoresSafeArea()
 
-                Spacer()
-
-                Button {
-                    if isActiveUpdate, let onMinimize { onMinimize() } else { onDismiss() }
-                } label: {
-                    Image(systemName: isActiveUpdate ? "chevron.down" : "xmark")
-                        .font(.body.weight(.semibold))
-                        .foregroundColor(colors.onSurfaceVariant)
-                        .frame(width: 30, height: 30)
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 16)
-
-            Divider().overlay(colors.outline)
-
-            // Body
-            Group {
-                switch stage {
-                case .downloading:
-                    let knownTotal = totalBytes > 0
-                    let progress = knownTotal ? min(max(Double(downloadedBytes) / Double(totalBytes), 0), 1) : nil
-                    VStack {
-                        Spacer()
-                        ZStack {
-                            WavyProgressRing(
-                                progress: progress,
-                                accentColor: colors.accent,
-                                trackColor: colors.track,
-                                strokeWidth: 9,
-                                wavelength: 28
-                            )
-                            .frame(width: 180, height: 180)
-
-                            VStack(spacing: 4) {
-                                if let p = progress {
-                                    Text("\(Int(p * 100))%")
-                                        .font(.title.weight(.bold))
-                                        .foregroundColor(colors.onBackground)
-                                }
-                                Text(knownTotal ? "\(formatBytes(downloadedBytes)) / \(formatBytes(totalBytes))" : formatBytes(downloadedBytes))
-                                    .font(.caption.weight(.medium))
-                                    .foregroundColor(colors.onSurfaceVariant)
-                            }
-                        }
-                        Spacer()
-                    }
-                case .installing:
-                    VStack(spacing: 14) {
-                        Spacer()
-                        Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
-                            .font(.system(size: 52))
-                            .foregroundColor(colors.accent)
-                        Text(strings.installingTitle)
-                            .font(.headline.weight(.bold))
-                            .foregroundColor(colors.onBackground)
-                        Spacer()
-                    }
-                case .installed:
-                    VStack(spacing: 14) {
-                        Spacer()
+                VStack(spacing: 0) {
+                    // Header matching mobile UpdateSheetContent
+                    HStack(spacing: 14) {
                         ZStack {
                             Circle()
-                                .fill(colors.successContainer)
-                                .frame(width: 78, height: 78)
-                            Image(systemName: "checkmark")
-                                .font(.system(size: 32, weight: .bold))
-                                .foregroundColor(colors.success)
+                                .fill(colors.accentContainer)
+                                .frame(width: 48, height: 48)
+                            Image(systemName: "arrow.down.circle.fill")
+                                .font(.system(size: 22, weight: .semibold))
+                                .foregroundColor(colors.onAccentContainer)
                         }
-                        Text(strings.updateCompletedTitle)
-                            .font(.headline.weight(.bold))
-                            .foregroundColor(colors.onBackground)
-                        Spacer()
-                    }
-                case .failed:
-                    VStack {
-                        Spacer()
-                        Text(errorMessage ?? "Update failed")
-                            .font(.subheadline)
-                            .foregroundColor(colors.error)
-                            .padding(16)
-                            .frame(maxWidth: .infinity)
-                            .background(colors.errorContainer)
-                            .clipShape(RoundedRectangle(cornerRadius: 14))
-                            .padding(.horizontal, 20)
-                        Spacer()
-                    }
-                default:
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 14) {
-                            if let release, !entries.isEmpty {
-                                desktopSummaryCard(targetVersion: release.version)
-                            }
-                            ForEach(Array(filteredEntries.enumerated()), id: \.element.id) { idx, entry in
-                                desktopReleaseCard(entry: entry, isFirst: idx == 0)
-                            }
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(headerTitle)
+                                .font(.title3.weight(.bold))
+                                .foregroundColor(colors.onBackground)
+                                .lineLimit(1)
+                            let ver = release?.version ?? currentVersion
+                            Text("\(appName) · v\(ver)")
+                                .font(.subheadline)
+                                .foregroundColor(colors.onSurfaceVariant)
+                                .lineLimit(1)
                         }
-                        .padding(20)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            Divider().overlay(colors.outline)
+                        Spacer(minLength: 8)
 
-            // Footer
-            HStack(spacing: 10) {
-                switch stage {
-                case .downloading:
-                    Button {
-                        if let onMinimize { onMinimize() } else { onDismiss() }
-                    } label: {
-                        Text(strings.minimizeAction)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundColor(colors.onBackground)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 40)
-                            .overlay(Capsule().stroke(colors.outline, lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
+                        if let onToggleTheme {
+                            Button(action: onToggleTheme) {
+                                Image(systemName: themeMode == .dark ? "sun.max" : "moon")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundColor(colors.onSurfaceVariant)
+                                    .frame(width: 34, height: 34)
+                                    .background(colors.surfaceElevated)
+                                    .clipShape(Circle())
+                                    .overlay(Circle().stroke(colors.outline, lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+                        }
 
-                    if let onCancelDownload {
-                        Button(action: onCancelDownload) {
-                            Text(strings.cancelAction)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundColor(colors.error)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 40)
-                                .overlay(Capsule().stroke(colors.error.opacity(0.5), lineWidth: 1))
+                        Button {
+                            if isActiveUpdate, let onMinimize { onMinimize() } else { onDismiss() }
+                        } label: {
+                            Image(systemName: isActiveUpdate ? "chevron.down" : "xmark")
+                                .font(.body.weight(.semibold))
+                                .foregroundColor(colors.onSurfaceVariant)
+                                .frame(width: 34, height: 34)
                         }
                         .buttonStyle(.plain)
                     }
-                case .readyToInstall:
-                    Button(action: onInstall) {
-                        Text(strings.installAction)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundColor(colors.onAccent)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 42)
-                            .background(colors.accent)
-                            .clipShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                case .installed:
-                    Button(action: onDismiss) {
-                        Text(strings.closeAction)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundColor(colors.onBackground)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 40)
-                            .overlay(Capsule().stroke(colors.outline, lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
-                case .failed:
-                    Button(action: onRetry) {
-                        Text(strings.retryAction)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundColor(colors.onAccent)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 42)
-                            .background(colors.accent)
-                            .clipShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                default:
-                    if let release {
-                        let label = release.sizeBytes > 0
-                            ? "\(strings.downloadAction) · \(formatBytes(release.sizeBytes))"
-                            : strings.downloadAction
-                        Button(action: onDownload) {
-                            Text(label)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundColor(colors.onAccent)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 42)
-                                .background(colors.accent)
-                                .clipShape(Capsule())
+                    .padding(.horizontal, horizontalPad)
+                    .padding(.vertical, 14)
+                    .frame(maxWidth: innerWidth)
+
+                    // Body reusing the exact mobile ChangelogTimelineView & WavyProgressRing
+                    Group {
+                        switch stage {
+                        case .downloading:
+                            let knownTotal = totalBytes > 0
+                            let progress = knownTotal ? min(max(Double(downloadedBytes) / Double(totalBytes), 0), 1) : nil
+                            VStack {
+                                Spacer()
+                                ZStack {
+                                    WavyProgressRing(
+                                        progress: progress,
+                                        accentColor: colors.accent,
+                                        trackColor: colors.track,
+                                        strokeWidth: ringSize * 0.048,
+                                        wavelength: max(18, ringSize * 0.14)
+                                    )
+                                    .frame(width: ringSize, height: ringSize)
+
+                                    VStack(spacing: 4) {
+                                        if let p = progress {
+                                            Text("\(Int(p * 100))%")
+                                                .font(.system(size: max(22, ringSize * 0.17), weight: .bold))
+                                                .foregroundColor(colors.onBackground)
+                                        }
+                                        Text(knownTotal ? "\(formatBytes(downloadedBytes)) / \(formatBytes(totalBytes))" : formatBytes(downloadedBytes))
+                                            .font(.caption.weight(.medium))
+                                            .foregroundColor(colors.onSurfaceVariant)
+                                    }
+                                }
+                                Spacer()
+                            }
+                        case .installing:
+                            VStack(spacing: 16) {
+                                Spacer()
+                                ZStack {
+                                    Circle()
+                                        .fill(colors.accentContainer)
+                                        .frame(width: 84, height: 84)
+                                    Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
+                                        .font(.system(size: 46, weight: .semibold))
+                                        .foregroundColor(colors.accent)
+                                }
+                                Text(strings.installingTitle)
+                                    .font(.title3.weight(.bold))
+                                    .foregroundColor(colors.onBackground)
+                                Text("Preparing package...")
+                                    .font(.subheadline)
+                                    .foregroundColor(colors.onSurfaceVariant)
+                                Spacer()
+                            }
+                        case .installed:
+                            VStack(spacing: 16) {
+                                Spacer()
+                                ZStack {
+                                    Circle()
+                                        .fill(colors.successContainer)
+                                        .frame(width: 84, height: 84)
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 36, weight: .bold))
+                                        .foregroundColor(colors.success)
+                                }
+                                Text(strings.updateCompletedTitle)
+                                    .font(.title3.weight(.bold))
+                                    .foregroundColor(colors.onBackground)
+                                if let ver = release?.version {
+                                    Text("Now running v\(ver)")
+                                        .font(.subheadline)
+                                        .foregroundColor(colors.onSurfaceVariant)
+                                }
+                                Spacer()
+                            }
+                        case .failed:
+                            VStack {
+                                Spacer()
+                                HStack(spacing: 12) {
+                                    Image(systemName: "exclamationmark.circle")
+                                        .foregroundColor(colors.error)
+                                    Text(errorMessage ?? "Update failed")
+                                        .font(.subheadline)
+                                        .foregroundColor(colors.error)
+                                }
+                                .padding(16)
+                                .frame(maxWidth: min(innerWidth - horizontalPad * 2, 560), alignment: .leading)
+                                .background(colors.errorContainer)
+                                .clipShape(RoundedRectangle(cornerRadius: 16))
+                                Spacer()
+                            }
+                        default:
+                            ChangelogTimelineView(
+                                currentVersion: currentVersion,
+                                targetVersion: release?.version,
+                                entries: entries,
+                                colors: colors,
+                                shapes: UpdoraShapes(sheetStyle: .fullDialog)
+                            )
                         }
-                        .buttonStyle(.plain)
                     }
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 14)
-        }
-        .frame(width: DesktopDefaults.windowWidth, height: DesktopDefaults.windowHeight)
-        .background(colors.background)
-        .clipShape(RoundedRectangle(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(colors.outline, lineWidth: 1))
-    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-    @ViewBuilder
-    private func desktopSummaryCard(targetVersion: String) -> some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 8) {
-                if !currentVersion.isEmpty {
-                    Text("v\(currentVersion.trimmingCharacters(in: CharacterSet(charactersIn: "v")))")
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(colors.surfaceElevated)
-                        .foregroundColor(colors.onSurfaceVariant)
-                        .clipShape(Capsule())
-                    Image(systemName: "arrow.right")
-                        .font(.caption.weight(.bold))
-                        .foregroundColor(colors.onSurfaceVariant)
-                }
-                Text("v\(targetVersion.trimmingCharacters(in: CharacterSet(charactersIn: "v")))")
-                    .font(.caption.weight(.semibold))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(colors.accentContainer)
-                    .foregroundColor(colors.onAccentContainer)
-                    .clipShape(Capsule())
-            }
+                    // Footer capsule CTAs matching mobile UpdateSheetContent
+                    VStack(spacing: 10) {
+                        switch stage {
+                        case .downloading:
+                            HStack(spacing: 10) {
+                                Button {
+                                    if let onMinimize { onMinimize() } else { onDismiss() }
+                                } label: {
+                                    Label(strings.minimizeAction, systemImage: "chevron.down")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundColor(colors.onBackground)
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: 50)
+                                        .overlay(Capsule().stroke(colors.outline, lineWidth: 1))
+                                }
+                                .buttonStyle(.plain)
 
-            Text(entries.count == 1 ? "1 new release" : "\(entries.count) new releases")
-                .font(.subheadline.weight(.bold))
-                .foregroundColor(colors.onBackground)
-
-            UpdoraFlowLayout(spacing: 6) {
-                ForEach(summaryCounts, id: \.0.id) { kind, count in
-                    let isSelected = selectedFilter == kind
-                    Button {
-                        selectedFilter = isSelected ? nil : kind
-                    } label: {
-                        Text("\(count) \(kind.pluralLabel(count))")
-                            .font(.caption.weight(.semibold))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(colors.surfaceElevated)
-                            .foregroundColor(isSelected ? colors.accent : colors.onSurfaceVariant)
-                            .clipShape(Capsule())
-                            .overlay(Capsule().stroke(isSelected ? colors.accent : colors.outline, lineWidth: 1))
+                                if let onCancelDownload {
+                                    Button(action: onCancelDownload) {
+                                        Label(strings.cancelAction, systemImage: "xmark")
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundColor(colors.error)
+                                            .frame(maxWidth: .infinity)
+                                            .frame(height: 50)
+                                            .overlay(Capsule().stroke(colors.error.opacity(0.5), lineWidth: 1))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        case .readyToInstall:
+                            Button(action: onInstall) {
+                                Text(strings.installAction)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundColor(colors.onAccent)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 52)
+                                    .background(colors.accent)
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        case .installing:
+                            EmptyView()
+                        case .installed:
+                            Button(action: onDismiss) {
+                                Text(strings.closeAction)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundColor(colors.onBackground)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 52)
+                                    .overlay(Capsule().stroke(colors.outline, lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+                        case .failed:
+                            Button(action: onRetry) {
+                                Label(strings.retryAction, systemImage: "arrow.clockwise")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundColor(colors.onAccent)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 52)
+                                    .background(colors.accent)
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        default:
+                            if let release {
+                                let label = release.sizeBytes > 0
+                                    ? "\(strings.downloadAction) · \(formatBytes(release.sizeBytes))"
+                                    : strings.downloadAction
+                                Button(action: onDownload) {
+                                    Label(label, systemImage: "arrow.down.circle.fill")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundColor(colors.onAccent)
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: 52)
+                                        .background(colors.accent)
+                                        .clipShape(Capsule())
+                                }
+                                .buttonStyle(.plain)
+                            } else {
+                                Button(action: onDismiss) {
+                                    Text(strings.closeAction)
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundColor(colors.onBackground)
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: 52)
+                                        .overlay(Capsule().stroke(colors.outline, lineWidth: 1))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
                     }
-                    .buttonStyle(.plain)
+                    .padding(.horizontal, horizontalPad)
+                    .padding(.vertical, 14)
+                    .frame(maxWidth: innerWidth)
                 }
-                if selectedFilter != nil {
-                    Button {
-                        selectedFilter = nil
-                    } label: {
-                        Text("Clear")
-                            .font(.caption.weight(.semibold))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(colors.accentContainer)
-                            .foregroundColor(colors.onAccentContainer)
-                            .clipShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(16)
-        .background(colors.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(colors.outline, lineWidth: 1))
-    }
-
-    @ViewBuilder
-    private func desktopReleaseCard(entry: ChangelogEntry, isFirst: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Text("v\(entry.version)")
-                    .font(.headline.weight(.bold))
-                    .foregroundColor(colors.onBackground)
-                if isFirst {
-                    Text("Latest")
-                        .font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(colors.accentContainer)
-                        .foregroundColor(colors.onAccentContainer)
-                        .clipShape(Capsule())
-                }
-                Spacer()
-                if !entry.date.isEmpty {
-                    Text(formatReleaseDate(entry.date))
-                        .font(.caption)
-                        .foregroundColor(colors.onSurfaceVariant)
-                }
-            }
-            ForEach(entry.sections) { section in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(SectionKind.classify(section.category).title)
-                        .font(.caption.weight(.bold))
-                        .foregroundColor(colors.onSurfaceVariant)
-                    ForEach(section.items, id: \.self) { item in
-                        Text("• \(item)")
-                            .font(.subheadline)
-                            .foregroundColor(colors.onBackground.opacity(0.92))
-                    }
-                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(colors.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(colors.outline, lineWidth: 1))
+        .frame(
+            minWidth: DesktopDefaults.minWindowWidth,
+            idealWidth: DesktopDefaults.windowWidth,
+            maxWidth: .infinity,
+            minHeight: DesktopDefaults.minWindowHeight,
+            idealHeight: DesktopDefaults.windowHeight,
+            maxHeight: .infinity
+        )
     }
 }
 #endif

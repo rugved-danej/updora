@@ -523,8 +523,8 @@ public struct UpdoraSheet: View {
                 .padding(.horizontal, 20)
                 .padding(.vertical, 14)
             }
-            .frame(maxWidth: .infinity)
-            .frame(maxHeight: shapes.sheetStyle == .bottomSheet ? 620 : .infinity)
+            .frame(maxWidth: shapes.sheetStyle == .bottomSheet ? 720 : .infinity)
+            .frame(maxHeight: shapes.sheetStyle == .bottomSheet ? 680 : .infinity)
             .background(colors.background)
             .clipShape(
                 RoundedRectangle(cornerRadius: shapes.sheetStyle == .bottomSheet ? shapes.cardCorner + 8 : 0)

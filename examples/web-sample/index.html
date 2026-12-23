@@ -3,55 +3,295 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Updora Web Example</title>
+  <title>Updora Web Sample</title>
   <style>
-    :root { --bg:#080808; --surface:#111113; --line:#27272A; --fg:#FAFAFA; --muted:#A1A1AA; --accent:#FFFFFF; --on-accent:#080808; }
-    * { box-sizing:border-box; }
-    body.light { --bg:#F8F9FA; --surface:#FFFFFF; --line:#E2E8F0; --fg:#0A0A0B; --muted:#64748B; --accent:#0A0A0B; --on-accent:#FFFFFF; }
-    body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--fg); font-family:system-ui,-apple-system,sans-serif; padding:24px; transition:background 0.2s,color 0.2s; }
-    .card { width:min(460px, 100%); background:var(--surface); border:1px solid var(--line); border-radius:20px; padding:28px; display:flex; flex-direction:column; gap:14px; }
-    h1 { margin:0; font-size:22px; }
-    p { margin:0; color:var(--muted); font-size:14px; line-height:1.5; }
-    button { border:0; border-radius:999px; padding:12px 20px; background:var(--accent); color:var(--on-accent); font-weight:600; font-size:14px; cursor:pointer; }
-    .ghost { background:transparent; color:var(--fg); border:1px solid var(--line); }
-    .row { display:flex; gap:10px; }
-    .row button { flex:1; }
+    :root {
+      --bg: #080808;
+      --surface: #111113;
+      --surface-elevated: #18181B;
+      --outline: #27272A;
+      --fg: #FAFAFA;
+      --muted: #A1A1AA;
+      --accent: #FFFFFF;
+      --on-accent: #080808;
+      --accent-soft: rgba(255,255,255,0.14);
+      --track: #27272A;
+      --success: #22C55E;
+      --warning: #F59E0B;
+      --error: #EF4444;
+    }
+    body.light {
+      --bg: #F8F9FA;
+      --surface: #FFFFFF;
+      --surface-elevated: #F1F3F5;
+      --outline: #E2E8F0;
+      --fg: #0A0A0B;
+      --muted: #64748B;
+      --accent: #0A0A0B;
+      --on-accent: #FFFFFF;
+      --accent-soft: rgba(10,10,11,0.12);
+      --track: #E2E8F0;
+      --success: #16A34A;
+      --warning: #D97706;
+      --error: #DC2626;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; transition: background .2s, color .2s; }
+    .shell { min-height: 100%; display: flex; justify-content: center; }
+    .col { width: 100%; max-width: 720px; min-height: 100vh; display: flex; flex-direction: column; padding: 10px 20px 16px; gap: 12px; }
+    @media (max-width: 420px) { .col { padding: 10px 14px 14px; } }
+
+    .toast { display: flex; align-items: center; gap: 10px; background: var(--surface-elevated); border: 1px solid var(--outline); border-radius: 18px; padding: 10px 14px; font-size: 13px; cursor: pointer; }
+    .toast span { flex: 1; font-weight: 600; }
+    .icon-btn { width: 34px; height: 34px; border-radius: 999px; border: 1px solid var(--outline); background: var(--surface-elevated); color: var(--muted); cursor: pointer; font-size: 14px; display: grid; place-items: center; }
+    .icon-btn.plain { background: transparent; border-color: transparent; }
+
+    .header { display: flex; align-items: center; gap: 14px; padding: 6px 0; }
+    .header-badge { width: 48px; height: 48px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-size: 20px; font-weight: 700; flex-shrink: 0; }
+    .header-meta { flex: 1; min-width: 0; }
+    .header-meta h1 { margin: 0; font-size: 20px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .header-meta p { margin: 2px 0 0; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .body { flex: 1; display: flex; flex-direction: column; gap: 18px; }
+    .summary { background: var(--surface); border: 1px solid var(--outline); border-radius: 20px; padding: 20px; text-align: center; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+    .ver-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .pill { border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 600; background: var(--surface-elevated); color: var(--muted); }
+    .pill.accent { background: var(--accent-soft); color: var(--accent); }
+    .pill.success { background: color-mix(in srgb, var(--success) 16%, transparent); color: var(--success); }
+    .pill.warning { background: color-mix(in srgb, var(--warning) 16%, transparent); color: var(--warning); }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .filter-btn { border: 1px solid transparent; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer; background: var(--surface-elevated); color: var(--muted); transition: opacity .15s, border-color .15s; }
+    .filter-btn.dim { opacity: 0.45; }
+    .filter-btn.active { border-color: currentColor; }
+
+    .release { display: flex; gap: 12px; }
+    .rail { width: 20px; display: flex; flex-direction: column; align-items: center; flex-shrink: 0; }
+    .halo { width: 20px; height: 20px; border-radius: 50%; background: var(--accent-soft); display: grid; place-items: center; margin-top: 4px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+    .line { flex: 1; width: 2px; background: var(--outline); margin-top: 2px; }
+    .rel-content { flex: 1; min-width: 0; padding-bottom: 6px; }
+    .rel-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .rel-title h2 { margin: 0; font-size: 17px; }
+    .rel-date { margin: 2px 0 10px; font-size: 12px; color: var(--muted); }
+
+    .card { background: var(--surface); border: 1px solid var(--outline); border-radius: 18px; margin-bottom: 12px; overflow: hidden; }
+    .card-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; }
+    .card-head-left { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
+    .sec-icon { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font-size: 13px; }
+    .item { border-top: 1px solid var(--outline); padding: 11px 14px; display: flex; gap: 10px; font-size: 13.5px; line-height: 1.45; }
+    .bullet { width: 6px; height: 6px; border-radius: 50%; margin-top: 7px; flex-shrink: 0; }
+
+    .center-stage { flex: 1; display: grid; place-items: center; padding: 36px 0; text-align: center; }
+    .big-circle { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; font-size: 36px; font-weight: 700; margin: 0 auto 16px; }
+    .ring-wrap { position: relative; width: clamp(136px, 42vmin, 220px); height: clamp(136px, 42vmin, 220px); margin: 0 auto; }
+    .ring-label { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+    .ring-pct { font-size: clamp(22px, 5vmin, 34px); font-weight: 700; }
+    .ring-bytes { font-size: 12px; color: var(--muted); }
+
+    .footer { display: flex; gap: 10px; padding-top: 4px; }
+    .cta { flex: 1; height: 52px; border-radius: 999px; border: 0; background: var(--accent); color: var(--on-accent); font-size: 14px; font-weight: 600; cursor: pointer; }
+    .cta.ghost { background: transparent; color: var(--fg); border: 1px solid var(--outline); }
+    .cta.danger { background: transparent; color: var(--error); border: 1px solid color-mix(in srgb, var(--error) 50%, transparent); }
+
+    .dock { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--surface-elevated); border: 1px solid var(--outline); border-radius: 999px; padding: 8px 10px 8px 16px; display: flex; align-items: center; gap: 10px; box-shadow: 0 12px 28px rgba(0,0,0,.35); cursor: pointer; font-size: 13px; font-weight: 600; }
   </style>
 </head>
 <body>
-  <main class="card">
-    <h1>Updora Web Example</h1>
-    <p>Zero-dependency ES module for web apps, PWAs, Capacitor, Electron, and Tauri.</p>
-    <button id="show">Show Update Banner</button>
-    <div class="row">
-      <button id="check" class="ghost">Check GitHub</button>
-      <button id="theme" class="ghost">Light / Dark</button>
-    </div>
-    <p id="out"></p>
-  </main>
+  <div class="shell">
+    <main class="col" id="app"></main>
+  </div>
+  <div id="dock-root"></div>
   <script type="module">
-    import { checkForUpdate, mountUpdateBanner } from "../../sdks/web/updora.js";
-    const out = document.getElementById("out");
-    document.getElementById("theme").addEventListener("click", () => {
-      document.body.classList.toggle("light");
-    });
-    document.getElementById("show").addEventListener("click", () => {
-      const isLight = document.body.classList.contains("light");
-      mountUpdateBanner(
-        { version: "1.2.0", prerelease: false, url: "https://github.com/rugved-danej/updora/releases" },
-        {
-          theme: isLight
-            ? { surface: "#FFFFFF", outline: "#E2E8F0", onBackground: "#0A0A0B", onSurfaceVariant: "#64748B", accent: "#0A0A0B", onAccent: "#FFFFFF" }
-            : { surface: "#111113", outline: "#27272A", onBackground: "#FAFAFA", onSurfaceVariant: "#A1A1AA", accent: "#FFFFFF", onAccent: "#080808" },
+    import { parseChangelog } from "../../sdks/web/updora.js";
+
+    const SAMPLE_MD = `
+## [1.2.0] (2026-12-23)
+### Features
+- Unified mobile and desktop UI with timeline rail and section cards
+- Responsive layout across phones, tablets, laptops, and 4K displays
+- Animated wavy circular progress ring and floating pill dock
+### Improvements
+- Adaptive spacing and dynamic progress ring scaling on window resize
+### Security
+- Verified SHA-256 downloads
+
+## [1.1.1] (2026-12-21)
+### Bug Fixes
+- Fixed window sizing on smaller displays
+### Performance
+- Reduced memory footprint during update checks
+`;
+
+    const entries = parseChangelog(SAMPLE_MD);
+    const TOTAL_BYTES = 18500000;
+    const fmt = (b) => `${(b / (1024 * 1024)).toFixed(1)} MB`;
+    const classify = (c) => {
+      const l = c.toLowerCase();
+      if (l.includes("secur")) return { id: "security", label: "patch", plural: "patches", glyph: "⛨", color: "var(--accent)" };
+      if (l.includes("feat")) return { id: "features", label: "feature", plural: "features", glyph: "✦", color: "var(--accent)" };
+      if (l.includes("fix") || l.includes("bug")) return { id: "fixes", label: "fix", plural: "fixes", glyph: "●", color: "var(--warning)" };
+      if (l.includes("perf")) return { id: "performance", label: "perf", plural: "perf", glyph: "⚡", color: "var(--success)" };
+      return { id: "improvements", label: "improvement", plural: "improvements", glyph: "≡", color: "var(--muted)" };
+    };
+
+    const state = { stage: "available", filter: null, toast: true, minimized: false, downloaded: 0, timer: null };
+
+    function wavySvg(progress) {
+      const size = 200, cx = 100, cy = 100, r0 = 84, stroke = 10;
+      let d = "";
+      if (progress > 0.002) {
+        const steps = Math.max(36, Math.floor(220 * progress));
+        const start = -Math.PI / 2, end = start + Math.PI * 2 * progress;
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps, a = start + (end - start) * t;
+          const r = r0 + Math.sin(a * 14) * 3.2 * Math.min(1, Math.sin(t * Math.PI) * 3);
+          d += `${i === 0 ? "M" : "L"} ${(cx + Math.cos(a) * r).toFixed(2)} ${(cy + Math.sin(a) * r).toFixed(2)} `;
         }
-      );
-    });
-    document.getElementById("check").addEventListener("click", async () => {
-      out.textContent = "Checking...";
-      const res = await checkForUpdate({ currentVersion: "0.1.0", owner: "rugved-danej", repo: "updora" });
-      out.textContent = res.available ? `Found v${res.release.version}` : "Up to date";
-      if (res.available) mountUpdateBanner(res.release);
-    });
+      }
+      return `<svg viewBox="0 0 ${size} ${size}" width="100%" height="100%">
+        <circle cx="${cx}" cy="${cy}" r="${r0}" fill="none" stroke="var(--track)" stroke-width="${stroke}" />
+        <path d="${d}" fill="none" stroke="var(--accent)" stroke-width="${stroke}" stroke-linecap="round" />
+      </svg>`;
+    }
+
+    function startDownload() {
+      clearInterval(state.timer);
+      state.toast = false;
+      state.stage = "downloading";
+      state.downloaded = 0;
+      render();
+      state.timer = setInterval(() => {
+        state.downloaded = Math.min(TOTAL_BYTES, state.downloaded + TOTAL_BYTES / 25);
+        render();
+        if (state.downloaded >= TOTAL_BYTES) {
+          clearInterval(state.timer);
+          state.minimized = false;
+          state.stage = "installing";
+          render();
+          setTimeout(() => { state.stage = "installed"; render(); }, 900);
+        }
+      }, 120);
+    }
+
+    function cancelDownload() {
+      clearInterval(state.timer);
+      state.minimized = false;
+      state.downloaded = 0;
+      state.stage = "available";
+      render();
+    }
+
+    function render() {
+      const app = document.getElementById("app");
+      const dockRoot = document.getElementById("dock-root");
+      const isLight = document.body.classList.contains("light");
+      const titles = {
+        available: "Update available",
+        downloading: "Downloading update",
+        installing: "Installing update",
+        installed: "Update completed",
+      };
+      const counts = new Map();
+      entries.forEach((e) => e.sections.forEach((s) => {
+        const k = classify(s.category);
+        const cur = counts.get(k.id) || { ...k, count: 0 };
+        cur.count += s.items.length;
+        counts.set(k.id, cur);
+      }));
+
+      const pct = Math.round((state.downloaded / TOTAL_BYTES) * 100);
+      dockRoot.innerHTML = state.minimized
+        ? `<div class="dock" id="reopen-dock"><span>Downloading v1.2.0 · ${pct}%</span><button class="icon-btn plain" id="dock-cancel">✕</button></div>`
+        : "";
+      if (state.minimized) {
+        app.innerHTML = "";
+        document.getElementById("reopen-dock").onclick = () => { state.minimized = false; render(); };
+        document.getElementById("dock-cancel").onclick = (e) => { e.stopPropagation(); cancelDownload(); };
+        return;
+      }
+
+      let bodyHtml = "";
+      if (state.stage === "downloading") {
+        bodyHtml = `<div class="center-stage"><div><div class="ring-wrap">${wavySvg(state.downloaded / TOTAL_BYTES)}<div class="ring-label"><span class="ring-pct">${pct}%</span><span class="ring-bytes">${fmt(state.downloaded)} / ${fmt(TOTAL_BYTES)}</span></div></div></div></div>`;
+      } else if (state.stage === "installing") {
+        bodyHtml = `<div class="center-stage"><div><div class="big-circle" style="background:var(--accent-soft);color:var(--accent)">↻</div><h2 style="margin:0 0 4px">Installing update</h2><p style="margin:0;color:var(--muted);font-size:13px">Preparing package...</p></div></div>`;
+      } else if (state.stage === "installed") {
+        bodyHtml = `<div class="center-stage"><div><div class="big-circle" style="background:color-mix(in srgb,var(--success) 16%,transparent);color:var(--success)">✓</div><h2 style="margin:0 0 4px">Update completed</h2><p style="margin:0;color:var(--muted);font-size:13px">Now running v1.2.0</p></div></div>`;
+      } else {
+        const pills = [...counts.values()].map((k) => {
+          const active = state.filter === k.id;
+          const dim = state.filter && !active;
+          return `<button class="filter-btn ${active ? "active" : ""} ${dim ? "dim" : ""}" style="color:${k.color}" data-filter="${k.id}">${k.glyph} ${k.count} ${k.count === 1 ? k.label : k.plural}</button>`;
+        }).join("") + (state.filter ? `<button class="filter-btn" id="clear-filter">✕ Clear</button>` : "");
+
+        const filtered = entries.map((e) => ({
+          ...e,
+          sections: state.filter ? e.sections.filter((s) => classify(s.category).id === state.filter) : e.sections,
+        })).filter((e) => e.sections.length > 0);
+
+        const timeline = filtered.map((e, idx) => {
+          const isFirst = idx === 0, isLast = idx === filtered.length - 1;
+          const cards = e.sections.map((s) => {
+            const k = classify(s.category);
+            return `<div class="card">
+              <div class="card-head">
+                <div class="card-head-left">
+                  <div class="sec-icon" style="background:color-mix(in srgb,${k.color} 16%,transparent);color:${k.color}">${k.glyph}</div>
+                  <span>${s.category}</span>
+                </div>
+                <span class="pill">${s.items.length}</span>
+              </div>
+              ${s.items.map((it) => `<div class="item"><span class="bullet" style="background:${k.color}"></span><span>${it}</span></div>`).join("")}
+            </div>`;
+          }).join("");
+          return `<div class="release">
+            <div class="rail"><div class="halo"><div class="dot"></div></div>${isLast ? "" : `<div class="line"></div>`}</div>
+            <div class="rel-content">
+              <div class="rel-title"><h2>v${e.version}</h2>${isFirst ? `<span class="pill accent">Latest</span>` : ""}</div>
+              <div class="rel-date">${e.date || ""}</div>
+              ${cards}
+            </div>
+          </div>`;
+        }).join("");
+
+        bodyHtml = `<section class="summary">
+          <div class="ver-row"><span class="pill">v1.0.0</span><span style="color:var(--muted)">→</span><span class="pill accent">v1.2.0</span></div>
+          <strong>${entries.length} new releases</strong>
+          <div class="filters">${pills}</div>
+        </section>${timeline}`;
+      }
+
+      const footerHtml = state.stage === "downloading"
+        ? `<button class="cta ghost" id="btn-min">⌄ Minimize</button><button class="cta danger" id="btn-cancel">✕ Cancel</button>`
+        : state.stage === "installing" ? ""
+        : state.stage === "installed" ? `<button class="cta ghost" id="btn-reset">Close</button>`
+        : `<button class="cta" id="btn-dl">↓ Download · ${fmt(TOTAL_BYTES)}</button>`;
+
+      app.innerHTML = `
+        ${state.toast && state.stage === "available" ? `<div class="toast" id="toast"><span>Update available · v1.2.0 · Click to update</span><button class="icon-btn plain" id="toast-close">✕</button></div>` : ""}
+        <header class="header">
+          <div class="header-badge">↓</div>
+          <div class="header-meta"><h1>${titles[state.stage]}</h1><p>Updora Web Sample · v1.2.0</p></div>
+          <button class="icon-btn" id="btn-theme" title="Toggle Dark / Light">${isLight ? "☾" : "☀"}</button>
+        </header>
+        <section class="body">${bodyHtml}</section>
+        <footer class="footer">${footerHtml}</footer>
+      `;
+
+      document.getElementById("btn-theme").onclick = () => { document.body.classList.toggle("light"); render(); };
+      document.getElementById("toast")?.addEventListener("click", startDownload);
+      document.getElementById("toast-close")?.addEventListener("click", (e) => { e.stopPropagation(); state.toast = false; render(); });
+      document.getElementById("btn-dl")?.addEventListener("click", startDownload);
+      document.getElementById("btn-cancel")?.addEventListener("click", cancelDownload);
+      document.getElementById("btn-min")?.addEventListener("click", () => { state.minimized = true; render(); });
+      document.getElementById("btn-reset")?.addEventListener("click", cancelDownload);
+      document.getElementById("clear-filter")?.addEventListener("click", () => { state.filter = null; render(); });
+      app.querySelectorAll("[data-filter]").forEach((el) => {
+        el.onclick = () => { state.filter = state.filter === el.dataset.filter ? null : el.dataset.filter; render(); };
+      });
+    }
+
+    render();
   </script>
 </body>
 </html>

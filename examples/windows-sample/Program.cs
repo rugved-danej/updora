@@ -18,8 +18,11 @@ internal static class Program
 
         var notes = """
 ### Features
-- Unified desktop UI matching macOS and Linux
-- Animated wavy circular progress ring and floating dock
+- Unified mobile and desktop UI with timeline rail and section cards
+- Responsive layout across compact windows, laptops, tablets, and 4K displays
+- Animated wavy circular progress ring and floating pill dock
+### Improvements
+- Adaptive spacing and dynamic progress ring scaling on window resize
 ### Security
 - Verified SHA-256 downloads
 """;
@@ -37,14 +40,27 @@ internal static class Program
             PublishedAt: "2026-12-23T08:00:00Z"
         );
 
-        var entry = UpdoraClient.FromReleaseNotes(release);
+        var latestEntry = UpdoraClient.FromReleaseNotes(release);
+        var olderEntry = new ChangelogEntry(
+            Version: "1.1.1",
+            Date: "2026-12-21",
+            IsPrerelease: false,
+            Sections: new[]
+            {
+                new ChangelogSection("Bug Fixes", new[] { "Fixed window sizing on smaller displays" }),
+                new ChangelogSection("Performance", new[] { "Reduced memory footprint during update checks" })
+            },
+            RawNotes: ""
+        );
+        var entries = new[] { latestEntry, olderEntry };
+
         var extDir = Path.Combine(Path.GetTempPath(), "updora-windows-example-ext");
         var host = new UpdoraExtensionHost(extDir);
         host.Reload(new UpdoraExtensionContext(current, extDir));
 
         if (args.Any(a => string.Equals(a, "--cli", StringComparison.OrdinalIgnoreCase)))
         {
-            Console.WriteLine($"Updora Windows Example | Update: {hasUpdate} | Sections: {entry.Sections.Count} | Theme bg: {theme.BackgroundHex} | Extensions: {host.Extensions.Count}");
+            Console.WriteLine($"Updora Windows Example | Update: {hasUpdate} | Releases: {entries.Length} | Theme bg: {theme.BackgroundHex} | Extensions: {host.Extensions.Count}");
             return 0;
         }
 
@@ -53,8 +69,9 @@ internal static class Program
             appName: "Updora Windows Sample",
             currentVersion: current,
             release: release,
-            entries: new[] { entry },
-            themeMode: DesktopThemeMode.Dark
+            entries: entries,
+            themeMode: DesktopThemeMode.Dark,
+            showToast: true
         );
 
         DispatcherTimer? timer = null;
@@ -83,9 +100,10 @@ internal static class Program
             {
                 timer?.Stop();
                 CloseDock();
-                window.Close();
+                window.Show();
+                window.ShowChangelogStage();
             },
-            themeMode: DesktopThemeMode.Dark
+            themeMode: window.ThemeMode
         );
 
         void ShowDock()
@@ -98,21 +116,21 @@ internal static class Program
             dockWindow = new Window
             {
                 Title = "Updora Download",
-                Width = 260,
-                Height = 56,
+                Width = 280,
+                Height = 58,
                 WindowStyle = WindowStyle.None,
                 AllowsTransparency = true,
                 Background = Brushes.Transparent,
                 Topmost = true,
                 WindowStartupLocation = WindowStartupLocation.Manual,
-                Left = SystemParameters.WorkArea.Right - 280,
-                Top = SystemParameters.WorkArea.Bottom - 76,
+                Left = SystemParameters.WorkArea.Right - 300,
+                Top = SystemParameters.WorkArea.Bottom - 78,
                 Content = BuildDock()
             };
             dockWindow.Show();
         }
 
-        window.DownloadRequested += () =>
+        void StartDownload()
         {
             percent = 0;
             window.ShowWavyDownloadProgress(0, release.SizeBytes);
@@ -125,32 +143,35 @@ internal static class Program
                 window.ShowWavyDownloadProgress(downloaded, release.SizeBytes);
                 if (dockWindow is not null)
                 {
-                    ShowDock();
+                    dockWindow.Content = BuildDock();
                 }
                 if (percent >= 100)
                 {
                     timer.Stop();
                     CloseDock();
                     window.Show();
-                    MessageBox.Show(
-                        window,
-                        $"Simulated download of v{release.Version} completed!",
-                        "Updora Windows Sample",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Information
-                    );
+                    window.ShowInstalling();
+                    var finish = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
+                    finish.Tick += (_, _) =>
+                    {
+                        finish.Stop();
+                        window.ShowCompleted();
+                    };
+                    finish.Start();
                 }
             };
             timer.Start();
-        };
+        }
 
+        window.DownloadRequested += StartDownload;
+        window.RetryRequested += StartDownload;
         window.CancelRequested += () =>
         {
             timer?.Stop();
             CloseDock();
-            window.Close();
+            window.Show();
+            window.ShowChangelogStage();
         };
-
         window.MinimizeToDockRequested += ShowDock;
         window.Closed += (_, _) =>
         {

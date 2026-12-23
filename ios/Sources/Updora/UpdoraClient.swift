@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CryptoKit)
+import CryptoKit
+#endif
 
 public struct ReleaseAsset: Sendable {
     public let version: String
@@ -65,7 +68,8 @@ public final class UpdoraClient: Sendable {
 
     public func check(
         currentVersion: String,
-        includePrereleases: Bool = false
+        includePrereleases: Bool = false,
+        preferredExtensions: [String] = [".ipa", ".dmg", ".pkg", ".zip"]
     ) async -> UpdateCheckResult {
         do {
             if let manifestUrl {
@@ -77,7 +81,8 @@ public final class UpdoraClient: Sendable {
             let releases = try await fetchGitHubReleases(
                 owner: owner,
                 repo: repo,
-                includePrereleases: includePrereleases
+                includePrereleases: includePrereleases,
+                preferredExtensions: preferredExtensions
             )
             let latest = releases.max { SemVer($0.version) < SemVer($1.version) }
             let entries = try await loadChangelog(
@@ -99,12 +104,13 @@ public final class UpdoraClient: Sendable {
     private func fetchGitHubReleases(
         owner: String,
         repo: String,
-        includePrereleases: Bool
+        includePrereleases: Bool,
+        preferredExtensions: [String]
     ) async throws -> [ReleaseAsset] {
         let url = URL(string: "https://api.github.com/repos/\(owner)/\(repo)/releases?per_page=15")!
         var req = URLRequest(url: url)
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        req.setValue("Updora-iOS/1.0", forHTTPHeaderField: "User-Agent")
+        req.setValue("Updora/1.0", forHTTPHeaderField: "User-Agent")
         let (data, _) = try await session.data(for: req)
         let json = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] ?? []
         return json.compactMap { obj in
@@ -113,9 +119,9 @@ public final class UpdoraClient: Sendable {
             if !includePrereleases && pre { return nil }
             guard let tag = obj["tag_name"] as? String, !tag.isEmpty else { return nil }
             let assets = obj["assets"] as? [[String: Any]] ?? []
-            let preferred = assets.first {
-                let name = ($0["name"] as? String ?? "").lowercased()
-                return name.hasSuffix(".ipa") || name.hasSuffix(".dmg") || name.hasSuffix(".zip")
+            let preferred = assets.first { asset in
+                let name = (asset["name"] as? String ?? "").lowercased()
+                return preferredExtensions.contains { ext in name.hasSuffix(ext) }
             } ?? assets.first
             let dl = (preferred?["browser_download_url"] as? String).flatMap(URL.init(string:))
             let page = (obj["html_url"] as? String).flatMap(URL.init(string:))
@@ -130,7 +136,7 @@ public final class UpdoraClient: Sendable {
                 sha256: digest,
                 notes: (obj["body"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
                 isPrerelease: pre,
-                publishedAt: String((obj["published_at"] as? String ?? "").prefix(10))
+                publishedAt: obj["published_at"] as? String ?? ""
             )
         }
     }
@@ -194,5 +200,68 @@ public final class UpdoraClient: Sendable {
             return .available(asset, entries)
         }
         return .upToDate(entries)
+    }
+
+    public func downloadAndVerify(
+        asset: ReleaseAsset,
+        destinationDirectory: URL,
+        onProgress: (@Sendable (Int64, Int64) -> Void)? = nil
+    ) async throws -> URL {
+        guard let url = asset.downloadUrl else {
+            throw NSError(domain: "Updora", code: 1, userInfo: [NSLocalizedDescriptionKey: "Missing download URL"])
+        }
+        try FileManager.default.createDirectory(at: destinationDirectory, withIntermediateDirectories: true)
+        let fileName = asset.name.isEmpty ? "update-\(asset.version)" : asset.name
+        let dest = destinationDirectory.appendingPathComponent(fileName)
+        let part = destinationDirectory.appendingPathComponent("\(fileName).part")
+        try? FileManager.default.removeItem(at: part)
+
+        let (bytes, resp) = try await session.bytes(from: url)
+        let total = resp.expectedContentLength > 0 ? resp.expectedContentLength : asset.sizeBytes
+        FileManager.default.createFile(atPath: part.path, contents: nil)
+        let handle = try FileHandle(forWritingTo: part)
+        defer { try? handle.close() }
+
+        #if canImport(CryptoKit)
+        var hasher = SHA256()
+        #endif
+        var buffer = Data()
+        buffer.reserveCapacity(65536)
+        var downloaded: Int64 = 0
+
+        for try await byte in bytes {
+            buffer.append(byte)
+            if buffer.count >= 65536 {
+                try handle.write(contentsOf: buffer)
+                #if canImport(CryptoKit)
+                hasher.update(data: buffer)
+                #endif
+                downloaded += Int64(buffer.count)
+                onProgress?(downloaded, total)
+                buffer.removeAll(keepingCapacity: true)
+            }
+        }
+        if !buffer.isEmpty {
+            try handle.write(contentsOf: buffer)
+            #if canImport(CryptoKit)
+            hasher.update(data: buffer)
+            #endif
+            downloaded += Int64(buffer.count)
+            onProgress?(downloaded, total)
+        }
+
+        #if canImport(CryptoKit)
+        if let expected = asset.sha256, !expected.isEmpty {
+            let actual = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+            if actual.lowercased() != expected.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+                try? FileManager.default.removeItem(at: part)
+                throw NSError(domain: "Updora", code: 2, userInfo: [NSLocalizedDescriptionKey: "SHA-256 mismatch"])
+            }
+        }
+        #endif
+
+        try? FileManager.default.removeItem(at: dest)
+        try FileManager.default.moveItem(at: part, to: dest)
+        return dest
     }
 }

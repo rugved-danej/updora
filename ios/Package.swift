@@ -4,7 +4,7 @@ import PackageDescription
 let package = Package(
     name: "Updora",
     platforms: [
-        .iOS(.v15),
+        .iOS(.v16),
         .macOS(.v13)
     ],
     products: [
@@ -17,6 +17,11 @@ let package = Package(
         .target(
             name: "Updora",
             path: "Sources/Updora"
+        ),
+        .testTarget(
+            name: "UpdoraTests",
+            dependencies: ["Updora"],
+            path: "Tests/UpdoraTests"
         )
     ]
 )

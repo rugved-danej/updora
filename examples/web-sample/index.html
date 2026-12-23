@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Updora Web Example</title>
+  <style>
+    :root { --bg:#080808; --surface:#111113; --line:#27272A; --fg:#FAFAFA; --muted:#A1A1AA; --accent:#FFFFFF; --on-accent:#080808; }
+    * { box-sizing:border-box; }
+    body.light { --bg:#F8F9FA; --surface:#FFFFFF; --line:#E2E8F0; --fg:#0A0A0B; --muted:#64748B; --accent:#0A0A0B; --on-accent:#FFFFFF; }
+    body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--fg); font-family:system-ui,-apple-system,sans-serif; padding:24px; transition:background 0.2s,color 0.2s; }
+    .card { width:min(460px, 100%); background:var(--surface); border:1px solid var(--line); border-radius:20px; padding:28px; display:flex; flex-direction:column; gap:14px; }
+    h1 { margin:0; font-size:22px; }
+    p { margin:0; color:var(--muted); font-size:14px; line-height:1.5; }
+    button { border:0; border-radius:999px; padding:12px 20px; background:var(--accent); color:var(--on-accent); font-weight:600; font-size:14px; cursor:pointer; }
+    .ghost { background:transparent; color:var(--fg); border:1px solid var(--line); }
+    .row { display:flex; gap:10px; }
+    .row button { flex:1; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Updora Web Example</h1>
+    <p>Zero-dependency ES module for web apps, PWAs, Capacitor, Electron, and Tauri.</p>
+    <button id="show">Show Update Banner</button>
+    <div class="row">
+      <button id="check" class="ghost">Check GitHub</button>
+      <button id="theme" class="ghost">Light / Dark</button>
+    </div>
+    <p id="out"></p>
+  </main>
+  <script type="module">
+    import { checkForUpdate, mountUpdateBanner } from "../../sdks/web/updora.js";
+    const out = document.getElementById("out");
+    document.getElementById("theme").addEventListener("click", () => {
+      document.body.classList.toggle("light");
+    });
+    document.getElementById("show").addEventListener("click", () => {
+      const isLight = document.body.classList.contains("light");
+      mountUpdateBanner(
+        { version: "1.2.0", prerelease: false, url: "https://github.com/rugved-danej/updora/releases" },
+        {
+          theme: isLight
+            ? { surface: "#FFFFFF", outline: "#E2E8F0", onBackground: "#0A0A0B", onSurfaceVariant: "#64748B", accent: "#0A0A0B", onAccent: "#FFFFFF" }
+            : { surface: "#111113", outline: "#27272A", onBackground: "#FAFAFA", onSurfaceVariant: "#A1A1AA", accent: "#FFFFFF", onAccent: "#080808" },
+        }
+      );
+    });
+    document.getElementById("check").addEventListener("click", async () => {
+      out.textContent = "Checking...";
+      const res = await checkForUpdate({ currentVersion: "0.1.0", owner: "rugved-danej", repo: "updora" });
+      out.textContent = res.available ? `Found v${res.release.version}` : "Up to date";
+      if (res.available) mountUpdateBanner(res.release);
+    });
+  </script>
+</body>
+</html>

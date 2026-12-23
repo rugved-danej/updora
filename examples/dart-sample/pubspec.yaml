@@ -1,0 +1,10 @@
+name: updora_dart_sample
+description: Runnable example app using the Updora Dart & Flutter SDK.
+publish_to: none
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  updora:
+    path: ../../sdks/dart

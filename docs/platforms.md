@@ -1,159 +1,84 @@
-# Platform & Build System Support
+# Cross-Platform Support
 
-Updora works with every major Android build tool, release host, and cross-platform stack.
+Updora ships zero-dependency update clients for **Android**, **Web**, **iOS**, **macOS**, **Windows**, and **Linux**. Every SDK shares the same SemVer 2.0.0 rules and `ChangelogMode` choice (`auto`, `markdownOnly`, `releaseNotesOnly`).
 
-## Quick Matrix
+> [!WARNING]
+> **Alpha status:** Android (`updora/`) and Web (`web/`) are tested and stable. The **iOS**, **macOS**, **Windows**, and **Linux** SDKs are currently released as **Alpha** (`1.1.0-alpha.1`) and have not yet been fully verified on native device toolchains (Xcode, .NET Windows SDK, and desktop Linux runners).
 
-| Builder / Stack | Support | How to Integrate |
-|---|---|---|
-| Android Studio (Gradle Kotlin DSL) | Native | JitPack, GitHub Packages, or `project(":updora")` |
-| Android Studio (Gradle Groovy DSL) | Native | Same dependency coordinates |
-| Java / XML Views (no Compose) | Supported | Use `Updora.github(...)` / `UpdateController` directly |
-| Termux / AIDE / CLI Gradle | Native | Pass `-Pandroid.aapt2FromMavenOverride=$(command -v aapt2)` |
-| PWA / Web / TWA | Native | `updora` (`web/updora.js` + `web/updora.d.ts`) |
-| Capacitor / Ionic / Cordova | Native | `updora` + shared `manifest.schema.json` |
-| React Native / Expo | Supported | `updora` for check + SemVer; native intent/installer |
-| Flutter (Android) | Supported | Check `manifest.schema.json` via `http` package |
-| Electron / Tauri | Native | `updora` in renderer or Node/JS main process |
-| Unity / Godot / .NET MAUI | Supported | Fetch `manifest.schema.json` over HTTPS |
+| Platform | Status | Folder | Install / Use | Preferred Assets |
+|---|---|---|---|---|
+| **Android** | Stable | `updora/` | JitPack / GitHub Packages (`dev.rugved:updora`) | `.apk` |
+| **Web / Electron / Tauri** | Stable | `web/` | `npm install updora` | JSON manifest / URL |
+| **iOS** | Alpha | `ios/` | Swift Package Manager (`ios/Package.swift`) | `.ipa`, App Store/TestFlight URL |
+| **macOS** | Alpha | `ios/` & `macos/` | Swift Package Manager (`.macOS(.v13)`) or `macos/updora-macos.sh` | `.dmg`, `.pkg`, `.zip` (universal / `arm64` / `x86_64`) |
+| **Windows (.NET / PowerShell)** | Alpha | `windows/` | `windows/Updora.csproj` or `windows/update.ps1` | `.exe`, `.msi`, `.msix`, `.zip` |
+| **Linux** | Alpha | `linux/` | `linux/updora.py` (Python stdlib) or `linux/updora.sh` | `.AppImage`, `.deb`, `.rpm`, `.tar.gz` |
 
-## Release Hosts
+## Changelog Source Modes
 
-| Host | Source Class / Helper |
-|---|---|
-| GitHub Releases | `GitHubReleaseSource(owner, repo)` |
-| GitLab (gitlab.com & self-hosted) | `GitLabReleaseSource(projectPath, baseUrl)` |
-| Gitea / Forgejo / Codeberg | `GiteaReleaseSource(owner, repo, baseUrl)` |
-| Static JSON / S3 / Cloudflare R2 / CDN | `JsonReleaseSource(endpointUrl)` |
-| Custom API / Firebase / Private Server | Implement `ReleaseSource` |
+Choose where Updora reads changelogs on every platform:
 
----
+- **`AUTO`** (default): reads `CHANGELOG.md` first and falls back to release description notes when missing or empty.
+- **`MARKDOWN_ONLY`**: reads only `CHANGELOG.md`.
+- **`RELEASE_NOTES_ONLY`**: reads only release descriptions (GitHub Release `body` or JSON `description` / `notes`).
 
-## Android Build Systems
+## Unified Multi-Platform JSON Manifest
 
-### Gradle Kotlin DSL (JitPack)
+Serve one JSON file to power all platforms together:
 
+```json
+{
+  "version": "1.2.0",
+  "publishedAt": "2026-12-23",
+  "description": "### Features\n- Faster startup\n### Bug Fixes\n- Fixed update retry",
+  "platforms": {
+    "android": { "url": "https://example.com/app-1.2.0.apk", "sha256": "..." },
+    "ios": { "url": "https://testflight.apple.com/join/EXAMPLE" },
+    "windows": { "url": "https://example.com/app-1.2.0-setup.exe", "sha256": "..." },
+    "linux": { "url": "https://example.com/app-1.2.0-x86_64.AppImage", "sha256": "..." },
+    "web": { "url": "https://example.com/" }
+  }
+}
+```
+
+## Quick Examples
+
+### Android (Kotlin)
 ```kotlin
-// settings.gradle.kts
-dependencyResolutionManagement {
-    repositories {
-        google()
-        mavenCentral()
-        maven("https://jitpack.io")
-    }
-}
+val updater = Updora.github(
+    context = this,
+    owner = "rugved-danej",
+    repo = "my-app",
+    currentVersion = BuildConfig.VERSION_NAME,
+    changelogMode = ChangelogMode.RELEASE_NOTES_ONLY
+)
+```
 
-// app/build.gradle.kts
-dependencies {
-    implementation("com.github.rugved-danej:updora:v1.0.0")
+### iOS (Swift)
+```swift
+let client = UpdoraClient(
+    owner: "rugved-danej",
+    repo: "my-app",
+    changelogMode: .releaseNotesOnly
+)
+let result = await client.check(currentVersion: "1.0.0")
+```
+
+### Windows (C# / .NET 8)
+```csharp
+var client = new UpdoraClient(changelogMode: ChangelogMode.ReleaseNotesOnly);
+var result = await client.CheckGitHubAsync("rugved-danej", "my-app", "1.0.0");
+if (result.HasUpdate && result.Release is not null)
+{
+    var path = await client.DownloadAndVerifyAsync(result.Release, Path.GetTempPath());
 }
 ```
 
-### Gradle Groovy DSL (JitPack)
+### Linux (Python 3)
+```python
+from updora import check_github, download_and_verify
 
-```groovy
-// settings.gradle
-dependencyResolutionManagement {
-    repositories {
-        google()
-        mavenCentral()
-        maven { url 'https://jitpack.io' }
-    }
-}
-
-// app/build.gradle
-dependencies {
-    implementation 'com.github.rugved-danej:updora:v1.0.0'
-}
+update, entries = check_github("rugved-danej", "my-app", "1.0.0", changelog_mode="release_notes_only")
+if update:
+    file_path = download_and_verify(update, "/tmp/updora")
 ```
-
-### GitHub Packages (Maven)
-
-```kotlin
-// settings.gradle.kts
-maven {
-    url = uri("https://maven.pkg.github.com/rugved-danej/updora")
-    credentials {
-        username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
-        password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN")
-    }
-}
-
-// app/build.gradle.kts
-dependencies {
-    implementation("dev.rugved:updora:1.0.0")
-}
-```
-
-### Local AAR Drop-In
-
-Download `updora-vX.Y.Z.aar` from GitHub Releases into `app/libs/`:
-
-```kotlin
-dependencies {
-    implementation(files("libs/updora-v1.0.0.aar"))
-}
-```
-
-### Termux / On-Device Android Builds
-
-```bash
-./gradlew :updora:testDebugUnitTest :sample:assembleRelease \
-  -Pandroid.aapt2FromMavenOverride="$(command -v aapt2)" --no-daemon
-```
-
----
-
-## Java / XML Views (Non-Compose)
-
-You can skip Compose UI completely and observe `updater.state` from Java or XML Fragments using `LiveData` or a coroutine collector on `UpdateController`:
-
-```kotlin
-val updater = Updora.github(this, "owner", "repo", BuildConfig.VERSION_NAME)
-lifecycleScope.launch {
-    updater.state.collect { state ->
-        if (state.hasUpdate) {
-            // Show your own MaterialAlertDialog / Snackbar
-        }
-    }
-}
-updater.checkOnLaunchIfEnabled()
-```
-
----
-
-## React Native / Expo / Capacitor / Ionic
-
-`updora` has zero DOM requirements for version checks, so it runs inside React Native, Expo, Capacitor, and Ionic as well as browsers:
-
-```js
-import { checkForUpdate } from "./web/updora.js";
-
-const res = await checkForUpdate({
-  currentVersion: "1.0.0",
-  manifestUrl: "https://your-host.example/update-manifest.json",
-});
-
-if (res.available) {
-  console.log(`New version ${res.release.version}: ${res.release.url}`);
-}
-```
-
----
-
-## Flutter (Android)
-
-Point Flutter's `http` package directly at the same `update-manifest.json` generated by `scripts/manifest.mjs`:
-
-```dart
-final res = await http.get(Uri.parse('https://your-host.example/update-manifest.json'));
-final data = jsonDecode(res.body) as Map<String, dynamic>;
-final latest = data['channels']?['stable'] ?? data;
-final apkUrl = latest['platforms']?['android']?['url'] ?? latest['download_url'];
-```
-
----
-
-## Unity / Godot / .NET MAUI
-
-Fetch `update-manifest.json` over HTTPS, parse `version` (SemVer 2.0.0), and open `platforms.android.url` or `page_url` in the system browser when newer than the installed build.

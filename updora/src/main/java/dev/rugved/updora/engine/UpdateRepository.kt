@@ -21,6 +21,7 @@ import okhttp3.Request
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.util.concurrent.ConcurrentHashMap
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.zip.ZipFile
@@ -112,6 +113,8 @@ class UpdateRepository(
         return asset
     }
 
+    private val releaseNotesCache = ConcurrentHashMap<ReleaseChannel, List<ChangelogEntry>>()
+
     suspend fun fetchChangelogEntries(forPrereleaseBranch: Boolean): List<ChangelogEntry> =
         withContext(Dispatchers.IO) {
             changelogCache[forPrereleaseBranch]?.let { return@withContext it }
@@ -119,6 +122,22 @@ class UpdateRepository(
             val parsed = config.changelogParser.parse(markdown, config.versionComparator)
             if (parsed.isNotEmpty()) {
                 changelogCache[forPrereleaseBranch] = parsed
+            }
+            parsed
+        }
+
+    suspend fun fetchReleaseNoteEntries(channel: ReleaseChannel): List<ChangelogEntry> =
+        withContext(Dispatchers.IO) {
+            releaseNotesCache[channel]?.let { return@withContext it }
+            val releases = config.releaseSource.fetchReleaseHistory(
+                config.httpClient,
+                channel,
+                config.versionComparator
+            )
+            val parsed = releases.map { config.changelogParser.fromReleaseNotes(it) }
+                .filter { it.sections.isNotEmpty() || it.rawNotes.isNotBlank() }
+            if (parsed.isNotEmpty()) {
+                releaseNotesCache[channel] = parsed
             }
             parsed
         }

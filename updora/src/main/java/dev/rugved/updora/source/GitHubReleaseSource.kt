@@ -41,12 +41,11 @@ class GitHubReleaseSource(
         val digest: String?
     )
 
-    override suspend fun fetchLatestRelease(
+    private fun fetchParsedReleases(
         client: OkHttpClient,
         channel: ReleaseChannel,
-        currentVersion: String,
         comparator: VersionComparator
-    ): UpdateCheckResult = runCatching {
+    ): List<ReleaseAsset>? {
         val url = "${apiBaseUrl.trimEnd('/')}/repos/$owner/$repo/releases?per_page=15"
         val reqBuilder = Request.Builder()
             .url(url)
@@ -56,12 +55,12 @@ class GitHubReleaseSource(
             reqBuilder.header("Authorization", "Bearer $token")
         }
 
-        client.newCall(reqBuilder.build()).execute().use { response ->
-            if (response.code == 404) return@runCatching UpdateCheckResult.UpToDate
+        return client.newCall(reqBuilder.build()).execute().use { response ->
+            if (response.code == 404) return null
             if (!response.isSuccessful) throw IOException("GitHub releases HTTP ${response.code}")
 
             val array = JsonParser.parseString(response.body.string()).asJsonArray
-            val candidates = array.mapNotNull { element ->
+            array.mapNotNull { element ->
                 val obj = element.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
                 if (obj.get("draft")?.asBoolean == true) return@mapNotNull null
                 val isPrerelease = obj.get("prerelease")?.asBoolean == true
@@ -84,35 +83,53 @@ class GitHubReleaseSource(
                     )
                 }.orEmpty()
 
-                val chosen = assetSelector(rawAssets) ?: return@mapNotNull null
-                if (chosen.browserDownloadUrl.isBlank()) return@mapNotNull null
-
+                val chosen = assetSelector(rawAssets)
                 ReleaseAsset(
                     version = comparator.normalize(tag),
                     tag = tag,
-                    name = chosen.name,
-                    downloadUrl = chosen.browserDownloadUrl,
+                    name = chosen?.name.orEmpty(),
+                    downloadUrl = chosen?.browserDownloadUrl.orEmpty(),
                     pageUrl = obj.get("html_url")?.asString.orEmpty(),
-                    sizeBytes = chosen.sizeBytes,
-                    sha256 = chosen.digest,
+                    sizeBytes = chosen?.sizeBytes ?: 0L,
+                    sha256 = chosen?.digest,
                     notes = obj.get("body")?.asString.orEmpty().trim(),
                     prerelease = isPrerelease,
                     publishedAt = obj.get("published_at")?.asString.orEmpty().take(10)
                 )
             }
+        }
+    }
 
-            val newest = candidates.maxWithOrNull { a, b -> comparator.compare(a.version, b.version) }
-                ?: return@runCatching UpdateCheckResult.UpToDate
+    override suspend fun fetchLatestRelease(
+        client: OkHttpClient,
+        channel: ReleaseChannel,
+        currentVersion: String,
+        comparator: VersionComparator
+    ): UpdateCheckResult = runCatching {
+        val candidates = fetchParsedReleases(client, channel, comparator)
+            ?.filter { it.downloadUrl.isNotBlank() }
+            ?: return@runCatching UpdateCheckResult.UpToDate
 
-            if (comparator.isNewer(newest.version, currentVersion)) {
-                UpdateCheckResult.Available(newest)
-            } else {
-                UpdateCheckResult.UpToDate
-            }
+        val newest = candidates.maxWithOrNull { a, b -> comparator.compare(a.version, b.version) }
+            ?: return@runCatching UpdateCheckResult.UpToDate
+
+        if (comparator.isNewer(newest.version, currentVersion)) {
+            UpdateCheckResult.Available(newest)
+        } else {
+            UpdateCheckResult.UpToDate
         }
     }.getOrElse { error ->
         UpdateCheckResult.Failed(error)
     }
+
+    override suspend fun fetchReleaseHistory(
+        client: OkHttpClient,
+        channel: ReleaseChannel,
+        comparator: VersionComparator
+    ): List<ReleaseAsset> = runCatching {
+        fetchParsedReleases(client, channel, comparator).orEmpty()
+            .sortedWith { a, b -> comparator.compare(b.version, a.version) }
+    }.getOrDefault(emptyList())
 
     override suspend fun fetchChangelogMarkdown(
         client: OkHttpClient,

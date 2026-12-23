@@ -54,6 +54,7 @@ data class UpdateConfig(
     val intervalProvider: () -> UpdateCheckInterval = { UpdateCheckInterval.DAILY },
     val versionComparator: VersionComparator = SemVerComparator,
     val changelogParser: ChangelogParser = MarkdownChangelogParser,
+    val changelogMode: ChangelogMode = ChangelogMode.AUTO,
     val installStrategy: InstallStrategy = InstallStrategy.SYSTEM_INSTALLER,
     val resultReuseWindowMs: Long = 15_000L,
     val stagingFileName: String = "app_update.apk",

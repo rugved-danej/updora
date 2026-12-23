@@ -4,6 +4,7 @@ import android.content.Context
 import dev.rugved.updora.background.UpdateCheckWorker
 import dev.rugved.updora.background.UpdateWorkerBridge
 import dev.rugved.updora.core.AutoUpdatePolicy
+import dev.rugved.updora.core.ChangelogMode
 import dev.rugved.updora.core.InstallStrategy
 import dev.rugved.updora.core.ReleaseChannel
 import dev.rugved.updora.core.UpdateCheckInterval
@@ -36,6 +37,7 @@ object Updora {
         channelProvider: () -> ReleaseChannel = { ReleaseChannel.STABLE },
         policyProvider: () -> AutoUpdatePolicy = { AutoUpdatePolicy.WIFI_ONLY },
         interval: UpdateCheckInterval = UpdateCheckInterval.DAILY,
+        changelogMode: ChangelogMode = ChangelogMode.AUTO,
         installStrategy: InstallStrategy = InstallStrategy.SYSTEM_INSTALLER,
         enableBackgroundChecks: Boolean = true,
         configure: (UpdateConfig) -> UpdateConfig = { it }
@@ -48,6 +50,7 @@ object Updora {
             channelProvider = channelProvider,
             policyProvider = policyProvider,
             intervalProvider = { interval },
+            changelogMode = changelogMode,
             installStrategy = installStrategy
         )
         return create(context, configure(base), enableBackgroundChecks, interval)
@@ -60,6 +63,7 @@ object Updora {
         currentVersion: String,
         appName: String,
         changelogUrl: String? = null,
+        changelogMode: ChangelogMode = ChangelogMode.AUTO,
         installStrategy: InstallStrategy = InstallStrategy.SYSTEM_INSTALLER,
         enableBackgroundChecks: Boolean = true,
         interval: UpdateCheckInterval = UpdateCheckInterval.DAILY,
@@ -71,6 +75,7 @@ object Updora {
             fileProviderAuthority = "${context.applicationContext.packageName}.files",
             releaseSource = JsonReleaseSource(endpointUrl = manifestUrl, changelogUrl = changelogUrl),
             intervalProvider = { interval },
+            changelogMode = changelogMode,
             installStrategy = installStrategy
         )
         return create(context, configure(base), enableBackgroundChecks, interval)

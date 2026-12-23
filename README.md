@@ -204,6 +204,21 @@ Open [`web/demo.html`](web/demo.html) in a browser to try it immediately.
 
 ---
 
+## Cross-Platform SDKs (iOS, macOS, Windows, Linux) (Alpha)
+
+Beyond Android and Web, Updora includes lightweight, zero-dependency **Alpha** clients for Apple and desktop apps sharing the same SemVer 2.0.0 rules and `ChangelogMode` choice (`AUTO`, `MARKDOWN_ONLY`, `RELEASE_NOTES_ONLY`):
+
+| Platform | Status | Folder | Usage |
+|---|---|---|---|
+| **iOS** | Alpha | [`ios/`](ios/) | Swift Package Manager (`UpdoraClient` + SwiftUI `UpdoraSheet`) |
+| **macOS** | Alpha | [`ios/`](ios/) & [`macos/`](macos/) | Swift Package Manager (`.macOS(.v13)`) or `macos/updora-macos.sh` |
+| **Windows (.NET 8 / PowerShell)** | Alpha | [`windows/`](windows/) | `Updora.csproj` (`UpdoraClient.cs`) or `update.ps1` |
+| **Linux** | Alpha | [`linux/`](linux/) | `updora.py` (Python stdlib) or `updora.sh` (`curl` + `jq`) |
+
+See [`docs/platforms.md`](docs/platforms.md) for the unified multi-platform JSON manifest and code examples.
+
+---
+
 ## Built-in SemVer 2.0.0 & Automated Releases
 
 Both Android (`SemVer.kt`) and Web (`web/updora.js`) include full SemVer parsing, precedence ordering, and Conventional Commit classification:

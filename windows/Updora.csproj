@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PackageId>Updora</PackageId>
+    <Version>1.1.0-alpha.1</Version>
+    <Authors>rugved-danej</Authors>
+    <Description>Alpha cross-platform self-update client for Windows and .NET apps.</Description>
+    <RepositoryUrl>https://github.com/rugved-danej/updora</RepositoryUrl>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+</Project>

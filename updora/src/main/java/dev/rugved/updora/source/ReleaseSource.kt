@@ -1,5 +1,6 @@
 package dev.rugved.updora.source
 
+import dev.rugved.updora.core.ReleaseAsset
 import dev.rugved.updora.core.ReleaseChannel
 import dev.rugved.updora.core.UpdateCheckResult
 import dev.rugved.updora.core.VersionComparator
@@ -21,4 +22,11 @@ interface ReleaseSource {
         client: OkHttpClient,
         forPrereleaseBranch: Boolean
     ): String = ""
+
+    /** Optional list of published releases with description notes for [dev.rugved.updora.core.ChangelogMode.RELEASE_NOTES_ONLY]. */
+    suspend fun fetchReleaseHistory(
+        client: OkHttpClient,
+        channel: ReleaseChannel,
+        comparator: VersionComparator
+    ): List<ReleaseAsset> = emptyList()
 }

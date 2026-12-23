@@ -1,5 +1,17 @@
 package dev.rugved.updora.core
 
+/** Controls where Updora loads changelog entries from. */
+enum class ChangelogMode {
+    /** Try CHANGELOG.md first; fall back to release description notes when missing. */
+    AUTO,
+
+    /** Read only CHANGELOG.md from the configured release source. */
+    MARKDOWN_ONLY,
+
+    /** Read only release descriptions (e.g. GitHub Release body notes). */
+    RELEASE_NOTES_ONLY
+}
+
 /** Release track an app follows when checking for updates. */
 enum class ReleaseChannel(val label: String) {
     STABLE("Stable"),

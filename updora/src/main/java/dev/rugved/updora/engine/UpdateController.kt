@@ -6,9 +6,11 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import dev.rugved.updora.background.UpdateNotifications
+import dev.rugved.updora.core.ChangelogMode
 import dev.rugved.updora.core.InstallOutcome
 import dev.rugved.updora.core.InstallStrategy
 import dev.rugved.updora.core.ReleaseAsset
+import dev.rugved.updora.core.ReleaseChannel
 import dev.rugved.updora.core.UpdateCheckResult
 import dev.rugved.updora.core.UpdateConfig
 import dev.rugved.updora.core.UpdateStage
@@ -223,7 +225,16 @@ class UpdateController(
             val targetIsPrerelease = release?.prerelease == true ||
                 config.versionComparator.isPrerelease(config.currentVersion)
             try {
-                val allEntries = repository.fetchChangelogEntries(targetIsPrerelease)
+                val targetChannel = if (targetIsPrerelease) ReleaseChannel.PRERELEASE else ReleaseChannel.STABLE
+                val allEntries = when (config.changelogMode) {
+                    ChangelogMode.RELEASE_NOTES_ONLY -> repository.fetchReleaseNoteEntries(targetChannel)
+                    ChangelogMode.MARKDOWN_ONLY -> repository.fetchChangelogEntries(targetIsPrerelease)
+                    ChangelogMode.AUTO -> {
+                        val md = repository.fetchChangelogEntries(targetIsPrerelease)
+                        md.ifEmpty { repository.fetchReleaseNoteEntries(targetChannel) }
+                    }
+                }
+                val allowFallback = config.changelogMode != ChangelogMode.MARKDOWN_ONLY
                 val normalizedInstalled = config.versionComparator.normalize(config.currentVersion)
                 val newer = if (release == null) {
                     emptyList()
@@ -234,7 +245,11 @@ class UpdateController(
                         config.versionComparator
                     )
                     val filtered = if (targetIsPrerelease) candidates else candidates.filterNot { it.isPrerelease }
-                    filtered.ifEmpty { listOf(config.changelogParser.fromReleaseNotes(release)) }
+                    if (filtered.isEmpty() && allowFallback) {
+                        listOf(config.changelogParser.fromReleaseNotes(release))
+                    } else {
+                        filtered
+                    }
                 }
                 val installedIdx = allEntries.indexOfFirst {
                     config.versionComparator.normalize(it.version) == normalizedInstalled
@@ -254,7 +269,7 @@ class UpdateController(
                 _state.update {
                     it.copy(
                         changelogEntries = display.ifEmpty {
-                            if (release != null) listOf(config.changelogParser.fromReleaseNotes(release))
+                            if (release != null && allowFallback) listOf(config.changelogParser.fromReleaseNotes(release))
                             else allEntries.take(3)
                         },
                         newReleaseCount = newer.size,
@@ -264,7 +279,11 @@ class UpdateController(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Throwable) {
-                val fallback = release?.let { listOf(config.changelogParser.fromReleaseNotes(it)) }
+                val fallback = if (config.changelogMode != ChangelogMode.MARKDOWN_ONLY) {
+                    release?.let { listOf(config.changelogParser.fromReleaseNotes(it)) }
+                } else {
+                    null
+                }
                 if (!fallback.isNullOrEmpty()) {
                     _state.update {
                         it.copy(
@@ -296,7 +315,12 @@ class UpdateController(
         olderJob = scope.launch {
             _state.update { it.copy(olderLoading = true, olderFailed = false) }
             try {
-                val entries = repository.fetchChangelogEntries(forPrereleaseBranch = false)
+                val entries = when (config.changelogMode) {
+                    ChangelogMode.RELEASE_NOTES_ONLY -> repository.fetchReleaseNoteEntries(ReleaseChannel.STABLE)
+                    ChangelogMode.MARKDOWN_ONLY -> repository.fetchChangelogEntries(forPrereleaseBranch = false)
+                    ChangelogMode.AUTO -> repository.fetchChangelogEntries(forPrereleaseBranch = false)
+                        .ifEmpty { repository.fetchReleaseNoteEntries(ReleaseChannel.STABLE) }
+                }
                 val older = entries.filter {
                     val norm = config.versionComparator.normalize(it.version)
                     norm !in exclude && !it.isPrerelease

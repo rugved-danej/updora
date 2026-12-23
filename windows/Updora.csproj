@@ -4,9 +4,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <PackageId>Updora</PackageId>
-    <Version>1.1.0-alpha.1</Version>
+    <Version>1.1.0</Version>
     <Authors>rugved-danej</Authors>
-    <Description>Alpha cross-platform self-update client for Windows and .NET apps.</Description>
+    <Description>Flexible cross-platform self-update client, SemVer 2.0.0 engine, unified desktop UI tokens, and unrestricted extension host for Windows &amp; .NET apps.</Description>
     <RepositoryUrl>https://github.com/rugved-danej/updora</RepositoryUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>

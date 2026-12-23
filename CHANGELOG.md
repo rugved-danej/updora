@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Features
+- Complete multi-language app SDK coverage: Kotlin & Java (Android), JavaScript & TypeScript (Web/PWA/Electron/React Native), Swift (iOS & macOS), C#/.NET + PowerShell (Windows), Python & Bash (Linux), Rust (`rust/`), Dart/Flutter (`dart/`), Go (`go/`), and C++20 / C ABI (`cpp/`).
 - Full cross-platform stability & UI parity: unified Mobile UI (`Android` == `iOS` with `UpdoraInAppNotification`, `UpdoraFloatingDock`, Wavy Progress Ring, swipeable Bottom Sheet, interactive filter pills + `Clear`) and unified Desktop UI (`macOS` == `Windows` == `Linux` sharing identical Dark/Light obsidian tokens, Wavy Ring, top toast, filter pills, and Floating Dock).
 - Automated unit test suites and multi-OS CI matrix across Android, Web, iOS (`macos-latest`), macOS (`UpdoraDesktopTests`), Windows (`Updora.Tests` + WPF `Updora.Desktop` + PowerShell parser), Linux (`test_updora.py` + bash syntax checks), and Rust (`cargo test` across Linux, macOS, Windows).
 - Zero-storage `PACKAGE_INSTALLER_SESSION` streaming default (`streamInstallToSession`) with built-in `PackageInstaller` status `BroadcastReceiver` handling user confirmation, completion, and failures.

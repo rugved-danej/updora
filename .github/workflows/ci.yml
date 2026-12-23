@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   android:
-    name: Android Tests, AAR & Sample APK
+    name: Android Tests, AAR & Sample APK (Kotlin & Java)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
@@ -57,7 +57,7 @@ jobs:
           if-no-files-found: error
 
   web:
-    name: Web Module Tests
+    name: Web Module Tests (JS & TS)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
@@ -72,7 +72,7 @@ jobs:
         run: node --test web/test.mjs
 
   linux:
-    name: Linux SDK & Desktop UI Tests
+    name: Linux SDK & Desktop UI Tests (Python & Shell)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
@@ -90,7 +90,7 @@ jobs:
         run: bash -n linux/updora.sh macos/updora-macos.sh scripts/semver.sh
 
   windows:
-    name: Windows .NET & Desktop WPF Tests
+    name: Windows .NET, Desktop WPF & PowerShell Tests (C#)
     runs-on: windows-latest
     steps:
       - name: Checkout source
@@ -115,7 +115,7 @@ jobs:
           if ($errors.Count -gt 0) { throw "PowerShell parse errors: $($errors | Out-String)" }
 
   apple:
-    name: iOS & macOS Swift Package Tests
+    name: iOS & macOS Swift Package Tests (Swift)
     runs-on: macos-latest
     steps:
       - name: Checkout source
@@ -126,6 +126,55 @@ jobs:
 
       - name: Test macOS Desktop UI Package
         run: swift test --package-path macos
+
+  dart:
+    name: Dart & Flutter SDK Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+
+      - name: Set up Dart SDK
+        uses: dart-lang/setup-dart@v1
+
+      - name: Resolve, analyze & run Dart tests
+        working-directory: dart
+        run: |
+          dart pub get
+          dart analyze --fatal-infos
+          dart run test/updora_test.dart
+
+  go:
+    name: Go SDK Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+
+      - name: Run Go unit tests
+        working-directory: go
+        run: go test -v ./...
+
+  cpp:
+    name: C++20 & C ABI Tests (${{ matrix.os }})
+    strategy:
+      matrix:
+        os: [ ubuntu-latest, macos-latest ]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+
+      - name: Build & run C++20 + C ABI tests
+        working-directory: cpp
+        run: |
+          c++ -std=c++20 -Wall -Wextra -Iinclude src/updora_c.cpp tests/updora_test.cpp -o updora_test
+          ./updora_test
 
   rust:
     name: Rust Crate Tests (${{ matrix.os }})

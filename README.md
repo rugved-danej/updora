@@ -252,6 +252,9 @@ Every platform is backed by automated CI tests in [`.github/workflows/ci.yml`](.
 | **Windows (.NET 8 / WPF)** | Stable | [`windows/`](windows/) | `Updora.csproj` + `Updora.Desktop` (`UpdoraDesktopWindow`) or `update.ps1` |
 | **Linux (Python / Tk / Bash)** | Stable | [`linux/`](linux/) | `updora.py` + `updora_ui.py` (`show_updora_desktop_window`) or `updora.sh` |
 | **Web / Electron / Tauri** | Stable | [`web/`](web/) | `npm install updora` (`web/updora.js`) |
+| **Dart / Flutter** | Stable | [`dart/`](dart/) | `dart/pubspec.yaml` (`lib/updora.dart`, `SemVer`, `ExtensionHost`) |
+| **Go** | Stable | [`go/`](go/) | `go/go.mod` (`ParseSemVer`, `DownloadAndVerify`, `ExtensionHost`) |
+| **C++20 / C ABI** | Stable | [`cpp/`](cpp/) | `cpp/include/updora.hpp` + `updora.h` (`updora_is_newer`, `ExtensionHost`) |
 | **Rust** | Stable | [`rust/`](rust/) | `rust/Cargo.toml` (`SemVer`, `ExtensionHost`, `UpdoraExtension`) |
 
 See [`docs/platforms.md`](docs/platforms.md) for tests and code examples on every OS.

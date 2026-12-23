@@ -15,6 +15,9 @@ Updora ships zero-dependency update clients, extension hosts, tests, and unified
 | **Windows (.NET / WPF)** | Stable | `windows/` | `dotnet test windows/Updora.Tests/UpdoraTests.csproj` |
 | **Linux (Python / Tk / Bash)** | Stable | `linux/` | `python3 -m unittest discover -s linux -p "test_*.py" -v` |
 | **Web / Electron / Tauri** | Stable | `web/` | `node --test web/test.mjs` |
+| **Dart / Flutter** | Stable | `dart/` | `dart run test/updora_test.dart` |
+| **Go** | Stable | `go/` | `go test -v ./...` |
+| **C++20 / C ABI** | Stable | `cpp/` | `c++ -std=c++20 -Iinclude src/updora_c.cpp tests/updora_test.cpp && ./updora_test` |
 | **Rust** | Stable | `rust/` | `cargo test --manifest-path rust/Cargo.toml` |
 
 ## Changelog Source Modes
@@ -48,3 +51,8 @@ assert!(latest > current);
 let host = ExtensionHost::new(Some(PathBuf::from("./extensions")));
 println!("Loaded {} extension files", host.discovered_files().len());
 ```
+
+### Dart / Flutter, Go & C++ / C ABI
+- **Dart / Flutter (`dart/`):** `SemVer`, `parseChangelogMarkdown`, `DesktopTokens`, `ExtensionHost`
+- **Go (`go/`):** `ParseSemVer`, `DownloadAndVerify`, `ExtensionHost`
+- **C++20 & C ABI (`cpp/`):** `updora::SemVer`, `updora_is_newer(...)`, `updora::ExtensionHost`

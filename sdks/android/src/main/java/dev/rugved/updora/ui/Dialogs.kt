@@ -401,7 +401,7 @@ fun UpdateFloatingDock(
 }
 
 /**
- * Full-screen self-update dialog using the minimal monochrome obsidian theme by default.
+ * Full-screen in-app update dialog using the minimal monochrome obsidian theme by default.
  * Automatically switches between changelog timeline, wavy circular progress ring, pulsing logo
  * install view, error notice, and bouncy completion state.
  */

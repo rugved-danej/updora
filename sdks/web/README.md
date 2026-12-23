@@ -1,6 +1,6 @@
 # updora
 
-Zero-dependency self-update checker, **SemVer 2.0.0** engine, Conventional Commit classifier, and minimal monochrome update banner for web apps, PWAs, Capacitor, and Electron.
+Zero-dependency in-app update checker, **SemVer 2.0.0** engine, Conventional Commit classifier, and minimal monochrome update banner for web apps, PWAs, Capacitor, and Electron.
 
 Part of [rugved-danej/updora](https://github.com/rugved-danej/updora) (Android Jetpack Compose + Web sharing one manifest format).
 

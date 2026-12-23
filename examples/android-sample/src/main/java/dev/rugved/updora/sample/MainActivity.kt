@@ -708,7 +708,7 @@ class MainActivity : ComponentActivity() {
                 sections = listOf(
                     ChangelogSection(
                         category = "Features",
-                        items = listOf("Initial release of Updora self-update system")
+                        items = listOf("Initial release of Updora in-app update system")
                     )
                 ),
                 rawNotes = ""

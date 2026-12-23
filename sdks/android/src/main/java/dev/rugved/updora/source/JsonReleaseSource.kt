@@ -11,7 +11,7 @@ import java.io.IOException
 
 /**
  * Fetches updates from any static JSON file or custom API conforming to
- * `schemas/manifest.schema.json`.
+ * `shared/manifest.schema.json`.
  *
  * Supports:
  * - Single-release flat JSON or `platforms.android`

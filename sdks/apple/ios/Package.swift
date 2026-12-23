@@ -19,9 +19,9 @@ let package = Package(
             path: "Sources/Updora"
         ),
         .testTarget(
-            name: "UpdoraTests",
+            name: "CoreTests",
             dependencies: ["Updora"],
-            path: "Tests/UpdoraTests"
+            path: "Tests/CoreTests"
         )
     ]
 )

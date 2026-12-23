@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Computes the next SemVer version from Conventional Commits since the last tag.
-# Usage: scripts/semver.sh <current-version> [commit-range]
+# Usage: shared/scripts/semver.sh <current-version> [commit-range]
 
 CURRENT="${1:-1.0.0}"
 RANGE="${2:-HEAD~1..HEAD}"

@@ -1,12 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>Updora</AssemblyName>
+    <RootNamespace>Updora</RootNamespace>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <PackageId>Updora</PackageId>
     <Version>1.1.0</Version>
     <Authors>rugved-danej</Authors>
-    <Description>Flexible cross-platform self-update client, SemVer 2.0.0 engine, unified desktop UI tokens, and unrestricted extension host for Windows &amp; .NET apps.</Description>
+    <Description>Flexible cross-platform in-app update client, SemVer 2.0.0 engine, unified desktop UI tokens, and unrestricted extension host for Windows &amp; .NET apps.</Description>
     <RepositoryUrl>https://github.com/rugved-danej/updora</RepositoryUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>

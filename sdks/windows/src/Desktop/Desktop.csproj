@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net8.0-windows</TargetFramework>
+    <AssemblyName>Updora.Desktop</AssemblyName>
+    <RootNamespace>Updora.Desktop</RootNamespace>
     <UseWPF>true</UseWPF>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>enable</Nullable>
@@ -8,6 +10,6 @@
     <Version>1.1.0</Version>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\Updora\Updora.csproj" />
+    <ProjectReference Include="..\Core\Core.csproj" />
   </ItemGroup>
 </Project>

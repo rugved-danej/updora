@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/rugved-danej/updora/schemas/manifest.schema.json",
+  "$id": "https://github.com/rugved-danej/updora/shared/manifest.schema.json",
   "title": "Updora Update Manifest",
   "description": "Unified cross-platform update feed consumed by Updora SDKs across Android, iOS, macOS, Windows, Linux, Web, Dart/Flutter, Go, Rust, and C/C++. Supports single-release manifests or dual-track `channels` (`stable` + `prerelease`).",
   "type": "object",

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [ "$#" -lt 3 ]; then
-  echo "Usage: updora.sh <owner> <repo> <current-version> [dest-dir]" >&2
+  echo "Usage: update.sh <owner> <repo> <current-version> [dest-dir]" >&2
   exit 2
 fi
 

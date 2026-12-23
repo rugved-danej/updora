@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { basename } from "node:path";
 
 // Generates update-manifest.json shared by Updora Android and updora.
-// Usage: node scripts/manifest.mjs --repo owner/name --version 1.0.0 [--apk path] [--web-url url] [--out update-manifest.json]
+// Usage: node shared/scripts/manifest.mjs --repo owner/name --version 1.0.0 [--apk path] [--web-url url] [--out update-manifest.json]
 
 const args = process.argv.slice(2);
 function flag(name, fallback = "") {

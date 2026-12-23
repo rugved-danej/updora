@@ -57,7 +57,7 @@ private val previewEntries = listOf(
         sections = listOf(
             ChangelogSection(
                 category = "Features",
-                items = listOf("Initial release of Updora self-update library")
+                items = listOf("Initial release of Updora in-app update library")
             )
         ),
         rawNotes = ""

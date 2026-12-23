@@ -21,12 +21,12 @@ let package = Package(
             dependencies: [
                 .product(name: "Updora", package: "ios")
             ],
-            path: "Sources/UpdoraDesktop"
+            path: "Sources/Desktop"
         ),
         .testTarget(
-            name: "UpdoraDesktopTests",
+            name: "DesktopTests",
             dependencies: ["UpdoraDesktop", .product(name: "Updora", package: "ios")],
-            path: "Tests/UpdoraDesktopTests"
+            path: "Tests/DesktopTests"
         )
     ]
 )

@@ -2,7 +2,7 @@
 name = "updora"
 version = "1.1.0"
 edition = "2021"
-description = "Flexible self-update core, SemVer 2.0.0 engine, and unrestricted extension host for Rust apps."
+description = "Flexible in-app update core, SemVer 2.0.0 engine, and unrestricted extension host for Rust apps."
 license = "MIT"
 repository = "https://github.com/rugved-danej/updora"
 

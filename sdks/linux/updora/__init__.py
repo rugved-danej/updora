@@ -1,4 +1,4 @@
-"""Zero-dependency Updora self-update SDK, extension host, and Desktop UI for Linux."""
+"""Zero-dependency Updora in-app update SDK, extension host, and Desktop UI for Linux."""
 
 from .core import (
     ChangelogEntry,

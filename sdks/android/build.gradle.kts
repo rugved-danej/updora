@@ -70,7 +70,7 @@ afterEvaluate {
 
                 pom {
                     name.set("Updora")
-                    description.set("Simple, customizable self-update library for Android (Jetpack Compose) and Web/PWA apps with built-in SemVer 2.0.0.")
+                    description.set("Flexible cross-platform in-app update library and extension host for Android and multi-platform apps.")
                     url.set("https://github.com/rugved-danej/updora")
                     licenses {
                         license {

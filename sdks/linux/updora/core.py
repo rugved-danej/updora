@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Zero-dependency Updora self-update client, extension host, and desktop tokens for Linux."""
+"""Zero-dependency Updora in-app update client, extension host, and desktop tokens for Linux."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
 import importlib.util

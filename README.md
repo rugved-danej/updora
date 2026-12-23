@@ -102,10 +102,10 @@ Add Updora in `app/build.gradle.kts`:
 ```kotlin
 dependencies {
     // JitPack (zero setup)
-    implementation("com.github.rugved-danej:updora:v1.1.0")
+    implementation("com.github.rugved-danej:updora:v1.1.1")
 
     // Or GitHub Packages / Maven Central coordinates:
-    // implementation("dev.rugved:updora:1.1.0")
+    // implementation("dev.rugved:updora:1.1.1")
 }
 ```
 

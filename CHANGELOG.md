@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.1] (2026-12-23)
+
+- chore(ci): remove auto-semver workflow, script, and doc (manual releases via `version.properties` and signed tags)
+- chore(ci): expose Swift `ReleaseAsset` public initializer, track Dart example entry point, and fix nullable return warning in Windows `Client.cs`
+- ci(stats): verify all platform examples in CI and add privacy-first weekly adoption stats workflow and README badges
+- chore(examples): add runnable example apps for all 10 platforms under `examples/`
+- chore(cleanup): drop redundant `Updora`/`Update` prefixes from internal files, remove unused files/imports, and standardize on "in-app update" wording
+- chore(structure): organize SDKs under `sdks/`, examples under `examples/`, and schema/scripts under `shared/`
+
 ## [1.1.0] (2026-12-23)
 
 - docs(meta): finalize cross-platform metadata, schemas, and guides for main

@@ -1,6 +1,6 @@
 name: updora
 description: Zero-dependency Updora in-app update engine, SemVer 2.0.0, changelog parser, and unrestricted extension host for Dart and Flutter apps.
-version: 1.1.0
+version: 1.1.1
 homepage: https://github.com/rugved-danej/updora
 
 environment:

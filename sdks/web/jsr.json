@@ -1,5 +1,5 @@
 {
   "name": "@rugved-danej/updora",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "exports": "./updora.js"
 }

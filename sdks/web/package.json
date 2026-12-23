@@ -1,6 +1,6 @@
 {
   "name": "updora",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Zero-dependency in-app update checker, SemVer 2.0.0 helper, and minimal monochrome UI banner for web apps, PWAs, Capacitor, Electron, and cross-platform manifests.",
   "type": "module",
   "main": "./updora.js",

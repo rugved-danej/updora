@@ -20,7 +20,7 @@ In `app/build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("com.github.rugved-danej:updora:v1.1.0")
+    implementation("com.github.rugved-danej:updora:v1.1.1")
 }
 ```
 

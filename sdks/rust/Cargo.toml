@@ -1,6 +1,6 @@
 [package]
 name = "updora"
-version = "1.1.0"
+version = "1.1.1"
 edition = "2021"
 description = "Flexible in-app update core, SemVer 2.0.0 engine, and unrestricted extension host for Rust apps."
 license = "MIT"

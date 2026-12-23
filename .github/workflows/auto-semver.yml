@@ -1,0 +1,71 @@
+name: Auto SemVer
+
+on:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: auto-semver-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    name: Bump Version & Tag Release
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Compute next SemVer from Conventional Commits
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          chmod +x scripts/semver.sh
+          LAST_TAG="$(git describe --tags --abbrev=0 2>/dev/null || echo '')"
+          if [ -z "$LAST_TAG" ]; then
+            RANGE="HEAD~1..HEAD"
+          else
+            RANGE="${LAST_TAG}..HEAD"
+          fi
+
+          CUR_NAME="$(grep '^VERSION_NAME=' version.properties | cut -d= -f2)"
+          CUR_CODE="$(grep '^VERSION_CODE=' version.properties | cut -d= -f2)"
+          read -r BUMP NEXT_NAME <<< "$(bash scripts/semver.sh "$CUR_NAME" "$RANGE")"
+
+          echo "Last tag: ${LAST_TAG:-none} | Current: $CUR_NAME | Bump: $BUMP | Next: $NEXT_NAME"
+          if [ "$BUMP" = "NONE" ]; then
+            echo "No release-worthy Conventional Commits (docs/chore/test/ci). Skipping bump."
+            exit 0
+          fi
+
+          NEXT_CODE=$((CUR_CODE + 1))
+          printf "VERSION_CODE=%s\nVERSION_NAME=%s\n" "$NEXT_CODE" "$NEXT_NAME" > version.properties
+
+          DATE_STR="$(date -u +%Y-%m-%d)"
+          NOTES="$(git log --pretty=format:'- %s' "$RANGE")"
+          TMP_CL="$(mktemp)"
+          {
+            echo "# Changelog"
+            echo ""
+            echo "## [${NEXT_NAME}] (${DATE_STR})"
+            echo ""
+            echo "$NOTES"
+            echo ""
+            tail -n +2 CHANGELOG.md | sed '/./,$!d'
+          } > "$TMP_CL"
+          mv "$TMP_CL" CHANGELOG.md
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add version.properties CHANGELOG.md
+          git commit -m "chore(release): v${NEXT_NAME} [skip ci]"
+          git tag -a "v${NEXT_NAME}" -m "Release v${NEXT_NAME}"
+          git push origin main "v${NEXT_NAME}"
+          gh workflow run release.yml --ref "v${NEXT_NAME}"

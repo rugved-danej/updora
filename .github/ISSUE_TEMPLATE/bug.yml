@@ -1,0 +1,86 @@
+name: Bug Report
+description: Report a bug, crash, or unexpected update behavior in Updora
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please share the exact details below so we can reproduce and fix it quickly.
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Android (Library / Compose UI)
+        - Sample App APK
+        - Web / PWA / Hybrid (updora)
+        - GitHub Actions / SemVer Workflow
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Updora Version
+      placeholder: "e.g. v1.0.0"
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Android/OS version, Kotlin/Compose version, or browser/Node version
+      placeholder: "e.g. Android 16 (API 36), Kotlin 2.4.21, or Chrome 142 / Node 24"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: source
+    attributes:
+      label: Release Source
+      options:
+        - GitHubReleaseSource
+        - JsonReleaseSource (Manifest)
+        - Custom ReleaseSource
+        - PWA Service Worker
+        - Not sure / N/A
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the actual behavior vs what you expected.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Configure Updora with ...
+        2. Trigger checkForUpdate() ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error Message or Stacktrace (Optional)
+      render: text
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Pre-flight Checks
+      options:
+        - label: I searched existing issues and confirmed this isn't a duplicate.
+          required: true
+        - label: For Android installs, `updater/` is declared in `res/xml/file_paths.xml`.
+          required: false

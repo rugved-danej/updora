@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Browse Releases & Sample APK
+    url: https://github.com/rugved-danej/updora/releases
+    about: Download the latest AAR, sample test APK, and update-manifest.json
+  - name: Documentation & Quick Start
+    url: https://github.com/rugved-danej/updora#readme
+    about: Read integration guides for Android (Compose) and Web/PWA apps
+  - name: Contributing & SemVer Guide
+    url: https://github.com/rugved-danej/updora/blob/main/CONTRIBUTING.md
+    about: Learn how Conventional Commits drive automatic releases

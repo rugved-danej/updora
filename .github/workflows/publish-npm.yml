@@ -1,0 +1,57 @@
+name: Publish npm Package
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    name: Test & Publish updora to npm
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Run web tests
+        run: node --test web/test.mjs
+
+      - name: Sync version from version.properties
+        run: |
+          VER="$(grep '^VERSION_NAME=' version.properties | cut -d= -f2)"
+          node -e "
+            const fs = require('fs');
+            for (const f of ['web/package.json', 'web/jsr.json']) {
+              const j = JSON.parse(fs.readFileSync(f, 'utf8'));
+              j.version = '${VER}';
+              fs.writeFileSync(f, JSON.stringify(j, null, 2) + '\n');
+            }
+          "
+
+      - name: Publish via npm Trusted Publishing (OIDC) or NPM_TOKEN
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          VER="$(grep '^VERSION_NAME=' version.properties | cut -d= -f2)"
+          if npm view "updora@${VER}" version >/dev/null 2>&1; then
+            echo "updora@${VER} is already published on npm; skipping."
+            exit 0
+          fi
+          cd web
+          if [ -n "$NODE_AUTH_TOKEN" ]; then
+            npm publish --access public
+          else
+            # Works automatically once Trusted Publisher (OIDC) is linked on npmjs.com
+            npm publish --access public --provenance || echo "Configure Trusted Publishing on npmjs.com (or set NPM_TOKEN) to enable automatic npm releases."
+          fi

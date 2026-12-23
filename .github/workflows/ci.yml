@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, dev ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android Tests, AAR & Sample APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Run unit tests
+        run: ./gradlew :updora:testDebugUnitTest
+
+      - name: Assemble release AAR
+        run: ./gradlew :updora:assembleRelease
+
+      - name: Assemble sample APK
+        run: ./gradlew :sample:assembleRelease
+
+      - name: Upload AAR artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: updora-release-aar
+          path: updora/build/outputs/aar/*.aar
+          if-no-files-found: error
+
+      - name: Upload sample APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: updora-sample-apk
+          path: sample/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+  web:
+    name: Web Module Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+
+      - name: Run web tests
+        run: node --test web/test.mjs

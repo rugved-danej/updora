@@ -1,0 +1,18 @@
+name: Docs / Usage Question
+description: Ask how to integrate Updora or report unclear documentation
+title: "[Docs/Question]: "
+labels: ["documentation", "question"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question or Documentation Gap
+      description: Tell us what was confusing or what example would help you most.
+    validations:
+      required: true
+
+  - type: input
+    id: link
+    attributes:
+      label: Relevant File or README Section (Optional)
+      placeholder: "e.g. README.md#quick-start"

@@ -1,0 +1,35 @@
+name: Web / PWA / Hybrid Integration
+description: Help or requests for using updora with PWAs, WebViews, Capacitor, or Electron
+title: "[Web]: "
+labels: ["web", "question"]
+body:
+  - type: dropdown
+    id: framework
+    attributes:
+      label: Stack / Runtime
+      options:
+        - Vanilla HTML / JS / TS
+        - React / Next.js / Vite
+        - Vue / Nuxt / Svelte
+        - PWA (Service Worker)
+        - Capacitor / Ionic / Cordova
+        - Electron / Tauri
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: feed
+    attributes:
+      label: Update Feed Type
+      placeholder: "e.g. GitHub Releases or update-manifest.json"
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: Describe your setup or issue
+      description: Include snippet, CORS headers, or manifest sample if relevant.
+    validations:
+      required: true

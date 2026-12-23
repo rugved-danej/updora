@@ -1,11 +1,11 @@
 {
   "name": "updora",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Zero-dependency self-update checker, SemVer 2.0.0 helper, and minimal monochrome UI banner for web apps, PWAs, Capacitor, and Electron.",
   "type": "module",
   "main": "./updora.js",
   "types": "./updora.d.ts",
-  "files": ["updora.js", "updora.d.ts", "demo.html"],
+  "files": ["updora.js", "updora.d.ts", "demo.html", "README.md"],
   "exports": {
     ".": {
       "types": "./updora.d.ts",

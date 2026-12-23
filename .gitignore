@@ -7,7 +7,9 @@
 local.properties
 build/
 **/build/
-bin/
+sdks/windows/**/bin/
+examples/windows-sample/bin/
+!examples/dart-sample/bin/
 obj/
 **/target/
 *.aar

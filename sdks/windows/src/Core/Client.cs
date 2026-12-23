@@ -189,7 +189,7 @@ public static class UpdoraChangelogHelper
             return CombineRelative(diffDays, formatted);
         }
 
-        return raw;
+        return raw ?? "";
     }
 
     private static string CombineRelative(int diffDays, string formatted) => diffDays switch

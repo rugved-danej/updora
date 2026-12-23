@@ -14,6 +14,30 @@ public struct ReleaseAsset: Sendable {
     public let notes: String
     public let isPrerelease: Bool
     public let publishedAt: String
+
+    public init(
+        version: String,
+        tag: String,
+        name: String,
+        downloadUrl: URL? = nil,
+        pageUrl: URL? = nil,
+        sizeBytes: Int64 = 0,
+        sha256: String? = nil,
+        notes: String = "",
+        isPrerelease: Bool = false,
+        publishedAt: String = ""
+    ) {
+        self.version = version
+        self.tag = tag
+        self.name = name
+        self.downloadUrl = downloadUrl
+        self.pageUrl = pageUrl
+        self.sizeBytes = sizeBytes
+        self.sha256 = sha256
+        self.notes = notes
+        self.isPrerelease = isPrerelease
+        self.publishedAt = publishedAt
+    }
 }
 
 public enum UpdateCheckResult: Sendable {

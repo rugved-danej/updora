@@ -1,6 +1,6 @@
 # Contributing to Updora
 
-Thanks for contributing! Updora uses **Conventional Commits** so versioning, tags, and changelogs stay predictable and automated.
+Thanks for contributing! Updora uses **Conventional Commits** so commit history and changelogs stay clear and readable.
 
 ## Commit Format (SemVer)
 
@@ -11,13 +11,9 @@ Thanks for contributing! Updora uses **Conventional Commits** so versioning, tag
 | `feat!:` or `BREAKING CHANGE:` | `feat!: require UpdoraTheme colors` | **Major** (`1.0.0` → `2.0.0`) |
 | `docs:` / `chore:` / `test:` / `ci:` / `style:` | `docs: expand web integration guide` | **None** |
 
-You can test the same logic locally:
+You can test the same classification helper in Kotlin:
 
-```bash
-# Bash (matches GitHub Actions)
-./shared/scripts/semver.sh 1.0.0 HEAD~3..HEAD
-
-# Kotlin (inside Updora)
+```kotlin
 SemVer.classifyCommit("feat(ui): add theme override") // SemVerBump.MINOR
 ```
 

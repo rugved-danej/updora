@@ -91,7 +91,7 @@ jobs:
           python3 examples/linux-sample/main.py --cli
 
       - name: Syntax-check shell scripts
-        run: bash -n sdks/linux/cli/update.sh sdks/apple/macos/cli/update.sh shared/scripts/semver.sh
+        run: bash -n sdks/linux/cli/update.sh sdks/apple/macos/cli/update.sh
 
   windows:
     name: Windows .NET, WPF, Example & PowerShell Tests (C#)

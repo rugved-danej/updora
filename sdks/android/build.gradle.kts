@@ -8,7 +8,7 @@ plugins {
     id("signing")
 }
 
-// Single source of truth for library version (bumped automatically by auto-semver.yml)
+// Single source of truth for library version
 val versionProps = Properties().apply {
     val file = rootProject.file("version.properties")
     if (file.isFile) file.inputStream().use(::load)

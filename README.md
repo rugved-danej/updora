@@ -76,9 +76,9 @@ updora/
 │   ├── go-sample/                  # Go example
 │   ├── rust-sample/                # Rust example
 │   └── cpp-sample/                 # C++20 & C ABI example
-├── shared/                         # manifest.schema.json + semver.sh, manifest.mjs & stats.mjs scripts
-├── docs/                           # Guides (android.md, web.md, platforms.md, semver.md) & media
-└── .github/                        # YAML issue templates, PR template, CI / Auto-SemVer / Release workflows
+├── shared/                         # manifest.schema.json + manifest.mjs & stats.mjs scripts
+├── docs/                           # Guides (android.md, web.md, platforms.md) & media
+└── .github/                        # YAML issue templates, PR template, CI / Stats / Release workflows
 ```
 
 ---
@@ -280,25 +280,12 @@ See [`docs/platforms.md`](docs/platforms.md) for tests and code examples on ever
 
 ---
 
-## Repository SemVer & Automated Releases
+## Versioning & Manual Releases
 
-> Note: Updora's automated SemVer workflows (`auto-semver.yml`, `version.properties`, `shared/scripts/semver.sh`) manage versioning for **this Updora repository** itself. Host apps using the Updora library are never locked to SemVer and can pass any custom `VersionComparator` via `UpdateConfig.versionComparator`.
+`version.properties` is the single source of truth for Updora's repository version. Host apps using Updora are never locked to SemVer and can pass any custom `VersionComparator` via `UpdateConfig.versionComparator`.
 
-Both Android (`SemVer.kt`) and Web (`sdks/web/updora.js`) include full SemVer parsing, precedence ordering, and Conventional Commit classification:
+Releases are created manually: update `version.properties` and `CHANGELOG.md`, push a signed tag `vX.Y.Z` to trigger `release.yml`, and publish the GitHub Release to publish packages (`publish-npm.yml` and `publish-pkg.yml`).
 
-```kotlin
-SemVer.classifyCommit("feat(ui): add light mode")      // SemVerBump.MINOR
-SemVer.classifyCommit("fix(cache): avoid stale notes") // SemVerBump.PATCH
-SemVer.classifyCommit("feat!: rename config")          // SemVerBump.MAJOR
-SemVer.classifyCommit("docs: update README")           // SemVerBump.NONE
-
-SemVer.nextVersionFromCommits(
-    SemVer.parse("1.0.0"),
-    listOf("fix: typo", "feat: theme picker")
-) // 1.1.0
-```
-
-On every push to `main`, `.github/workflows/auto-semver.yml` reads commits since the last tag, updates `version.properties` and `CHANGELOG.md`, pushes the new `vX.Y.Z` tag, and triggers `release.yml` to publish:
 - `updora-vX.Y.Z.aar`
 - `updora-sample-vX.Y.Z.apk`
 - `update-manifest.json`
@@ -350,7 +337,6 @@ The weekly [`.github/workflows/stats.yml`](.github/workflows/stats.yml) workflow
 - [Platform & Build Systems](docs/platforms.md): Gradle (Kotlin/Groovy), JitPack, GitHub Packages, AAR drop-in, Java/XML, Termux, PWA, Capacitor, React Native, Flutter, Unity/Godot, GitLab, Gitea/Codeberg
 - [Android Integration Guide](docs/android.md): setup, `FileProvider`, `Application.onCreate()`, custom themes, custom `ReleaseSource`, R8, install strategies
 - [Web, PWA & Hybrid Guide](docs/web.md): `updora`, Service Workers, dual-channel manifest, CORS
-- [SemVer & Automated Releases](docs/semver.md): Conventional Commits, `version.properties`, workflows
 - [Contributing](CONTRIBUTING.md) · [Security Policy](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md)
 
 ## Testing

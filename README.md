@@ -5,15 +5,16 @@
 <h1 align="center">Updora</h1>
 
 <p align="center">
-  Simple, flexible self-update library for <strong>Android, iOS, macOS, Windows, Linux, Web, Dart/Flutter, Go, Rust, and C/C++</strong>.<br />
+  Simple, flexible in-app update library for <strong>Android, iOS, macOS, Windows, Linux, Web, Dart/Flutter, Go, Rust, and C/C++</strong>.<br />
   Unified obsidian Dark &amp; Light themes by default. Customize every color, shape, string, sound, release source, and extension.
 </p>
 
 <p align="center">
   <a href="https://github.com/rugved-danej/updora/actions"><img src="https://img.shields.io/github/actions/workflow/status/rugved-danej/updora/ci.yml?style=flat-square&label=CI&color=111113" alt="CI" /></a>
   <a href="https://github.com/rugved-danej/updora/releases"><img src="https://img.shields.io/github/v/release/rugved-danej/updora?style=flat-square&color=111113" alt="Release" /></a>
-  <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-111113?style=flat-square" alt="Android 8+" />
-  <img src="https://img.shields.io/badge/Web-Zero%20Deps%20ESM-111113?style=flat-square" alt="Web ESM" />
+  <a href="https://www.npmjs.com/package/updora"><img src="https://img.shields.io/npm/dt/updora?style=flat-square&label=npm%20downloads&color=111113" alt="npm downloads" /></a>
+  <a href="https://github.com/rugved-danej/updora/releases"><img src="https://img.shields.io/github/downloads/rugved-danej/updora/total?style=flat-square&label=release%20downloads&color=111113" alt="GitHub release downloads" /></a>
+  <a href="https://github.com/rugved-danej/updora/stargazers"><img src="https://img.shields.io/github/stars/rugved-danej/updora?style=flat-square&color=111113" alt="GitHub stars" /></a>
   <img src="https://img.shields.io/badge/SemVer-2.0.0-111113?style=flat-square" alt="SemVer 2.0.0" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-111113?style=flat-square" alt="MIT" /></a>
 </p>
@@ -64,9 +65,18 @@ updora/
 │   ├── go/                         # Go module + tests
 │   ├── rust/                       # Rust crate (`SemVer`, `ExtensionHost`, `UpdoraExtension`)
 │   └── cpp/                        # C++20 header-only library & C ABI (`include/`, `src/`, `tests/`)
-├── examples/                       # Interactive playground & example apps
-│   └── android-sample/             # Gradle app `:sample` (offline demo + live check + theme switcher)
-├── shared/                         # manifest.schema.json + semver.sh & manifest.mjs scripts
+├── examples/                       # Runnable example apps for every platform
+│   ├── android-sample/             # Gradle app `:sample` (offline demo + live check + theme switcher)
+│   ├── ios-sample/                 # SwiftPM iOS example (`UpdoraSheet` + top notification)
+│   ├── macos-sample/               # SwiftPM macOS example (`UpdoraDesktopWindow`)
+│   ├── windows-sample/             # .NET 8 Windows example
+│   ├── linux-sample/               # Python / Tkinter Linux example (`--cli` or GUI)
+│   ├── web-sample/                 # Browser demo with Light / Dark toggle
+│   ├── dart-sample/                # Dart & Flutter example
+│   ├── go-sample/                  # Go example
+│   ├── rust-sample/                # Rust example
+│   └── cpp-sample/                 # C++20 & C ABI example
+├── shared/                         # manifest.schema.json + semver.sh, manifest.mjs & stats.mjs scripts
 ├── docs/                           # Guides (android.md, web.md, platforms.md, semver.md) & media
 └── .github/                        # YAML issue templates, PR template, CI / Auto-SemVer / Release workflows
 ```
@@ -243,7 +253,7 @@ registerServiceWorkerUpdates("/sw.js", () => {
 });
 ```
 
-Open [`sdks/web/demo.html`](sdks/web/demo.html) in a browser to try it immediately.
+Open [`examples/web-sample/index.html`](examples/web-sample/index.html) in a browser to try it immediately.
 
 ---
 
@@ -257,9 +267,9 @@ Every platform is backed by automated CI tests in [`.github/workflows/ci.yml`](.
 |---|---|---|---|
 | **Android** | Stable | [`sdks/android/`](sdks/android/) | JitPack / GitHub Packages (`dev.rugved:updora`) |
 | **iOS** | Stable | [`sdks/apple/ios/`](sdks/apple/ios/) | Swift Package Manager (`UpdoraClient`, `UpdoraSheet`, `UpdoraInAppNotification`, `UpdoraFloatingDock`) |
-| **macOS** | Stable | [`sdks/apple/macos/`](sdks/apple/macos/) | Swift Package Manager (`UpdoraDesktopWindow`) or `updora-macos.sh` |
-| **Windows (.NET 8 / WPF)** | Stable | [`sdks/windows/`](sdks/windows/) | `Updora.sln` (`Updora`, `Updora.Desktop`, `Updora.Tests`) or `cli/update.ps1` |
-| **Linux (Python / Tk / Bash)** | Stable | [`sdks/linux/`](sdks/linux/) | `updora` package (`core`, `ui`) or `cli/updora.sh` |
+| **macOS** | Stable | [`sdks/apple/macos/`](sdks/apple/macos/) | Swift Package Manager (`UpdoraDesktopWindow`) or `cli/update.sh` |
+| **Windows (.NET 8 / WPF)** | Stable | [`sdks/windows/`](sdks/windows/) | `Updora.sln` (`Core`, `Desktop`, `Tests`) or `cli/update.ps1` |
+| **Linux (Python / Tk / Bash)** | Stable | [`sdks/linux/`](sdks/linux/) | `updora` package (`core`, `ui`) or `cli/update.sh` |
 | **Web / Electron / Tauri** | Stable | [`sdks/web/`](sdks/web/) | `npm install updora` (`sdks/web/updora.js`) |
 | **Dart / Flutter** | Stable | [`sdks/dart/`](sdks/dart/) | `sdks/dart/pubspec.yaml` (`lib/updora.dart`, `SemVer`, `ExtensionHost`) |
 | **Go** | Stable | [`sdks/go/`](sdks/go/) | `sdks/go/go.mod` (`ParseSemVer`, `DownloadAndVerify`, `ExtensionHost`) |
@@ -297,18 +307,41 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for commit conventions.
 
 ---
 
-## Try the Sample App
+## Example Apps (Every Platform)
 
-Download `updora-sample-vX.Y.Z.apk` from [Releases](https://github.com/rugved-danej/updora/releases) or build it locally:
+Every SDK has a matching runnable example under [`examples/`](examples/):
+
+| Platform | Example | Run / Build |
+|---|---|---|
+| **Android** | [`examples/android-sample/`](examples/android-sample/) | `./gradlew :sample:assembleDebug` (or download APK from Releases) |
+| **iOS** | [`examples/ios-sample/`](examples/ios-sample/) | `swift build --package-path examples/ios-sample` |
+| **macOS** | [`examples/macos-sample/`](examples/macos-sample/) | `swift build --package-path examples/macos-sample` |
+| **Windows (.NET)** | [`examples/windows-sample/`](examples/windows-sample/) | `dotnet run --project examples/windows-sample/App.csproj` |
+| **Linux (Python / Tk)** | [`examples/linux-sample/`](examples/linux-sample/) | `python3 examples/linux-sample/main.py` (or `--cli`) |
+| **Web / PWA** | [`examples/web-sample/`](examples/web-sample/) | Open `examples/web-sample/index.html` in a browser |
+| **Dart / Flutter** | [`examples/dart-sample/`](examples/dart-sample/) | `(cd examples/dart-sample && dart pub get && dart run bin/main.dart)` |
+| **Go** | [`examples/go-sample/`](examples/go-sample/) | `(cd examples/go-sample && go run .)` |
+| **Rust** | [`examples/rust-sample/`](examples/rust-sample/) | `cargo run --manifest-path examples/rust-sample/Cargo.toml` |
+| **C++20 / C ABI** | [`examples/cpp-sample/`](examples/cpp-sample/) | `c++ -std=c++20 -Isdks/cpp/include sdks/cpp/src/c_api.cpp examples/cpp-sample/main.cpp -o /tmp/cpp_sample && /tmp/cpp_sample` |
+
+The Android playground includes:
+- **Simulate Full Update Flow** (works offline: try the timeline, interactive category filter pills, wavy ring, floating dock minimize, pulsing logo, and checkmark instantly)
+- **Live GitHub Check** (Stable / Pre-release channels, `ChangelogMode`, and update check policies)
+- **Runtime Theme Switcher** (`Dark` and `Light` inbuilt presets + custom accent hex & live JSON UI spec)
+
+---
+
+## Usage & Adoption Stats (Privacy-First)
+
+Updora embeds **zero silent telemetry** in host apps. To see real public usage counts from npm downloads, GitHub Release downloads, stars/forks, and public GitHub code dependents:
 
 ```bash
-./gradlew :sample:assembleDebug
+node shared/scripts/stats.mjs
+# Or with GITHUB_TOKEN / GH_TOKEN for public dependent repository count:
+GITHUB_TOKEN=$(gh auth token) node shared/scripts/stats.mjs --json
 ```
 
-The playground includes:
-- **Simulate Full Update Flow** (works offline: try the timeline, interactive category filter pills, wavy ring, floating dock minimize, pulsing logo, and checkmark instantly)
-- **Live GitHub Check** (Stable / Pre-release channels, `ChangelogMode`, + auto-update policies)
-- **Runtime Theme Switcher** (`Dark` and `Light` inbuilt presets + custom accent hex & live JSON UI spec)
+The weekly [`.github/workflows/stats.yml`](.github/workflows/stats.yml) workflow also publishes the latest snapshot to the GitHub Actions summary. Live badges above update automatically without bot commits.
 
 ---
 
@@ -326,9 +359,9 @@ The playground includes:
 ./gradlew :updora:testDebugUnitTest :updora:assembleRelease :sample:assembleDebug
 node --test sdks/web/test.mjs
 python3 -m unittest discover -s sdks/linux/tests -p "test_*.py" -v
-dart run sdks/dart/test/updora_test.dart
+dart run sdks/dart/test/core_test.dart
 (cd sdks/go && go test -v ./...)
-c++ -std=c++20 -Wall -Wextra -Isdks/cpp/include sdks/cpp/src/updora_c.cpp sdks/cpp/tests/updora_test.cpp -o updora_test && ./updora_test
+c++ -std=c++20 -Wall -Wextra -Isdks/cpp/include sdks/cpp/src/c_api.cpp sdks/cpp/tests/core_test.cpp -o /tmp/core_test && /tmp/core_test
 cargo test --manifest-path sdks/rust/Cargo.toml
 ```
 

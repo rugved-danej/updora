@@ -1,0 +1,42 @@
+name: Usage Stats
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stats:
+    name: Collect Real Library Usage Metrics
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+
+      - name: Fetch npm & GitHub adoption metrics
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node shared/scripts/stats.mjs --out updora-stats.json > stats.txt
+          cat stats.txt
+          {
+            echo "## Updora Live Usage Stats"
+            echo '```text'
+            cat stats.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload stats snapshot
+        uses: actions/upload-artifact@v7
+        with:
+          name: updora-usage-stats
+          path: updora-stats.json
+          if-no-files-found: error

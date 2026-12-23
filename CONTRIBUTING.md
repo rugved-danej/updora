@@ -30,17 +30,17 @@ SemVer.classifyCommit("feat(ui): add theme override") // SemVerBump.MINOR
 # Web, Linux Python, Dart, Go, C++, Rust, Swift, and .NET tests
 node --test sdks/web/test.mjs
 python3 -m unittest discover -s sdks/linux/tests -p "test_*.py" -v
-dart run sdks/dart/test/updora_test.dart
+dart run sdks/dart/test/core_test.dart
 (cd sdks/go && go test -v ./...)
-c++ -std=c++20 -Wall -Wextra -Isdks/cpp/include sdks/cpp/src/updora_c.cpp sdks/cpp/tests/updora_test.cpp -o updora_test && ./updora_test
+c++ -std=c++20 -Wall -Wextra -Isdks/cpp/include sdks/cpp/src/c_api.cpp sdks/cpp/tests/core_test.cpp -o /tmp/core_test && /tmp/core_test
 cargo test --manifest-path sdks/rust/Cargo.toml
 swift test --package-path sdks/apple/ios
 swift test --package-path sdks/apple/macos
-dotnet test sdks/windows/tests/Updora.Tests/UpdoraTests.csproj
+dotnet test sdks/windows/tests/Tests/Tests.csproj
 ```
 
 ## Opening Issues & PRs
 
 - Use the structured forms under `.github/ISSUE_TEMPLATE/`.
 - Keep code simple, readable, and well-scoped. Add short comments where behavior isn't obvious.
-- If you change Compose UI, update or add a `@Preview` in `UpdoraPreviews.kt`.
+- If you change Compose UI, update or add a `@Preview` in `Previews.kt`.

@@ -1,24 +1,24 @@
 # Cross-Platform Support
 
-Updora ships zero-dependency update clients, extension hosts, tests, and unified UI components under `sdks/` for **Android**, **iOS**, **macOS**, **Windows**, **Linux**, **Web**, **Dart/Flutter**, **Go**, **Rust**, and **C++20 / C ABI**. Every SDK shares consistent release parsing, SHA-256 verification, `ChangelogMode` (`AUTO`, `MARKDOWN_ONLY`, `RELEASE_NOTES_ONLY`), accurate relative dates, and Dark/Light obsidian themes.
+Updora ships zero-dependency update clients, extension hosts, tests, runnable examples, and unified UI components under `sdks/` and `examples/` for **Android**, **iOS**, **macOS**, **Windows**, **Linux**, **Web**, **Dart/Flutter**, **Go**, **Rust**, and **C++20 / C ABI**. Every SDK shares consistent release parsing, SHA-256 verification, `ChangelogMode` (`AUTO`, `MARKDOWN_ONLY`, `RELEASE_NOTES_ONLY`), accurate relative dates, and Dark/Light obsidian themes.
 
 ## Unified UI Families
 
 - **Mobile UI (Android == iOS):** `UpdateInAppNotification` / `UpdoraInAppNotification`, full-screen or swipeable bottom sheet (`UpdateSheetDialog` / `UpdoraSheet`), Wavy Circular Progress Ring, timeline changelog with interactive category filter pills (`Features`, `Fixes`, `Security`, `Breaking`, `Performance`, `Improvements` + `Clear`), `Minimize` into `UpdateFloatingDock` / `UpdoraFloatingDock`, and Dark/Light monochrome themes.
 - **Desktop UI (macOS == Windows == Linux):** `UpdoraDesktopWindow` (`520x660`), `UpdoraDesktopToast`, `UpdoraDesktopDock`, matching `#080808` Dark and `#F8F9FA` Light palettes, Wavy Circular Progress Ring, interactive category filter pills + `Clear` chip, accurate relative release dates, `Download · Size` CTA, and `Minimize` / `Cancel` actions.
 
-| Platform | Status | Folder | Test Command |
+| Platform | SDK | Example App | Test Command |
 |---|---|---|---|
-| **Android** | Stable | `sdks/android/` | `./gradlew :updora:testDebugUnitTest` |
-| **iOS** | Stable | `sdks/apple/ios/` | `swift test --package-path sdks/apple/ios` |
-| **macOS** | Stable | `sdks/apple/macos/` | `swift test --package-path sdks/apple/macos` |
-| **Windows (.NET / WPF)** | Stable | `sdks/windows/` | `dotnet test sdks/windows/tests/Updora.Tests/UpdoraTests.csproj` |
-| **Linux (Python / Tk / Bash)** | Stable | `sdks/linux/` | `python3 -m unittest discover -s sdks/linux/tests -p "test_*.py" -v` |
-| **Web / Electron / Tauri** | Stable | `sdks/web/` | `node --test sdks/web/test.mjs` |
-| **Dart / Flutter** | Stable | `sdks/dart/` | `dart run sdks/dart/test/updora_test.dart` |
-| **Go** | Stable | `sdks/go/` | `(cd sdks/go && go test -v ./...)` |
-| **C++20 / C ABI** | Stable | `sdks/cpp/` | `c++ -std=c++20 -Isdks/cpp/include sdks/cpp/src/updora_c.cpp sdks/cpp/tests/updora_test.cpp -o updora_test && ./updora_test` |
-| **Rust** | Stable | `sdks/rust/` | `cargo test --manifest-path sdks/rust/Cargo.toml` |
+| **Android** | `sdks/android/` | `examples/android-sample/` | `./gradlew :updora:testDebugUnitTest :sample:assembleRelease` |
+| **iOS** | `sdks/apple/ios/` | `examples/ios-sample/` | `swift test --package-path sdks/apple/ios` |
+| **macOS** | `sdks/apple/macos/` | `examples/macos-sample/` | `swift test --package-path sdks/apple/macos` |
+| **Windows (.NET / WPF)** | `sdks/windows/` | `examples/windows-sample/` | `dotnet test sdks/windows/tests/Tests/Tests.csproj` |
+| **Linux (Python / Tk / Bash)** | `sdks/linux/` | `examples/linux-sample/` | `python3 -m unittest discover -s sdks/linux/tests -p "test_*.py" -v` |
+| **Web / Electron / Tauri** | `sdks/web/` | `examples/web-sample/` | `node --test sdks/web/test.mjs` |
+| **Dart / Flutter** | `sdks/dart/` | `examples/dart-sample/` | `dart run sdks/dart/test/core_test.dart` |
+| **Go** | `sdks/go/` | `examples/go-sample/` | `(cd sdks/go && go test -v ./...)` |
+| **C++20 / C ABI** | `sdks/cpp/` | `examples/cpp-sample/` | `c++ -std=c++20 -Isdks/cpp/include sdks/cpp/src/c_api.cpp sdks/cpp/tests/core_test.cpp -o /tmp/core_test && /tmp/core_test` |
+| **Rust** | `sdks/rust/` | `examples/rust-sample/` | `cargo test --manifest-path sdks/rust/Cargo.toml` |
 
 ## Changelog Source Modes
 
@@ -35,8 +35,8 @@ Choose where Updora reads changelogs on every platform:
 - iOS: `UpdoraSheet`, `UpdoraInAppNotification`, `UpdoraFloatingDock`, `WavyProgressRing` (`sdks/apple/ios/`)
 
 ### macOS, Windows & Linux (Desktop UI)
-- macOS: `UpdoraDesktopWindow`, `UpdoraDesktopToast`, `UpdoraDesktopDock` (`sdks/apple/macos/Sources/UpdoraDesktop/`)
-- Windows: `UpdoraDesktopWindow`, `UpdoraDesktopToast`, `UpdoraDesktopDock` (`sdks/windows/src/Updora.Desktop/`)
+- macOS: `UpdoraDesktopWindow`, `UpdoraDesktopToast`, `UpdoraDesktopDock` (`sdks/apple/macos/Sources/Desktop/`)
+- Windows: `UpdoraDesktopWindow`, `UpdoraDesktopToast`, `UpdoraDesktopDock` (`sdks/windows/src/Desktop/`)
 - Linux: `show_updora_desktop_window(...)` (`sdks/linux/updora/ui.py`)
 
 ### Rust

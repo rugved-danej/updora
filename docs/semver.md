@@ -4,7 +4,7 @@ Updora ships **SemVer 2.0.0** across all platform SDKs and CI workflows:
 
 1. **Repository Automation:** `shared/scripts/semver.sh` + `.github/workflows/auto-semver.yml`
 2. **Mobile & Web:** `SemVer.kt` (Android), `SemVer.swift` (iOS/macOS), `sdks/web/updora.js` (JS/TS), `sdks/dart/lib/updora.dart` (Dart/Flutter)
-3. **Desktop & Systems:** `sdks/windows/src/Updora/SemVer.cs` (C#/.NET), `sdks/linux/updora/core.py` (Python), `sdks/rust/src/lib.rs` (Rust), `sdks/go/updora.go` (Go), `sdks/cpp/include/updora.hpp` (C++20 / C ABI)
+3. **Desktop & Systems:** `sdks/windows/src/Core/SemVer.cs` (C#/.NET), `sdks/linux/updora/core.py` (Python), `sdks/rust/src/lib.rs` (Rust), `sdks/go/core.go` (Go), `sdks/cpp/include/updora.hpp` (C++20 / C ABI)
 
 > Host apps using the Updora Android library are never locked to SemVer and can pass any custom `VersionComparator` via `UpdateConfig.versionComparator`.
 
@@ -22,7 +22,7 @@ Include `[skip ci]` in a commit message to skip `auto-semver.yml` manually.
 ## How Automated Releases Run
 
 1. Every push to `main` triggers `.github/workflows/auto-semver.yml`.
-2. It compares commits since the last tag using `scripts/semver.sh`.
+2. It compares commits since the last tag using `shared/scripts/semver.sh`.
 3. If a `MAJOR`, `MINOR`, or `PATCH` bump is needed:
    - Updates `version.properties` (`VERSION_CODE` + `VERSION_NAME`)
    - Prepends the new version section to `CHANGELOG.md`

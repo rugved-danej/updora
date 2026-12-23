@@ -9,7 +9,7 @@ Canvas Wavy Circular Progress Ring (no speed/ETA), and floating dock.
 
 import math
 from typing import Callable, Dict, List, Optional
-from updora import (
+from .core import (
     ChangelogEntry,
     DESKTOP_THEMES,
     ReleaseAsset,

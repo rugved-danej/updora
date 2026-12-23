@@ -36,6 +36,6 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/rugved-danej/updora.git",
-    "directory": "web"
+    "directory": "sdks/web"
   }
 }

@@ -3,7 +3,6 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <DefaultItemExcludes>$(DefaultItemExcludes);Updora.Desktop\**;Updora.Tests\**;Updora.Desktop/**;Updora.Tests/**</DefaultItemExcludes>
     <PackageId>Updora</PackageId>
     <Version>1.1.0</Version>
     <Authors>rugved-danej</Authors>

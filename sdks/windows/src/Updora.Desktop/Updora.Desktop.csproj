@@ -8,6 +8,6 @@
     <Version>1.1.0</Version>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\Updora.csproj" />
+    <ProjectReference Include="..\Updora\Updora.csproj" />
   </ItemGroup>
 </Project>

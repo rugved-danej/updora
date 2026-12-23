@@ -37,7 +37,7 @@ jobs:
       - name: Run Android & Web tests
         run: |
           ./gradlew :updora:testDebugUnitTest
-          node --test web/test.mjs
+          node --test sdks/web/test.mjs
 
       - name: Build AAR & Sample APK
         run: ./gradlew :updora:assembleRelease :sample:assembleRelease
@@ -46,9 +46,9 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           mkdir -p dist
-          cp updora/build/outputs/aar/updora-release.aar "dist/updora-${TAG}.aar"
-          cp sample/build/outputs/apk/release/sample-release.apk "dist/updora-sample-${TAG}.apk"
-          node scripts/manifest.mjs \
+          cp sdks/android/build/outputs/aar/updora-release.aar "dist/updora-${TAG}.aar"
+          cp examples/android-sample/build/outputs/apk/release/sample-release.apk "dist/updora-sample-${TAG}.apk"
+          node shared/scripts/manifest.mjs \
             --repo "${GITHUB_REPOSITORY}" \
             --version "${TAG}" \
             --apk "dist/updora-sample-${TAG}.apk" \

@@ -5,10 +5,10 @@ import tempfile
 import unittest
 
 import sys
-sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 import updora
-import updora_ui
+from updora import ui as updora_ui
 
 
 class TestUpdoraLinux(unittest.TestCase):

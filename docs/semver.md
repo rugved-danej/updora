@@ -2,9 +2,9 @@
 
 Updora ships **SemVer 2.0.0** across all platform SDKs and CI workflows:
 
-1. **Repository Automation:** `scripts/semver.sh` + `.github/workflows/auto-semver.yml`
-2. **Mobile & Web:** `SemVer.kt` (Android), `SemVer.swift` (iOS/macOS), `web/updora.js` (JS/TS), `dart/lib/updora.dart` (Dart/Flutter)
-3. **Desktop & Systems:** `windows/SemVer.cs` (C#/.NET), `linux/updora.py` (Python), `rust/src/lib.rs` (Rust), `go/updora.go` (Go), `cpp/include/updora.hpp` (C++20 / C ABI)
+1. **Repository Automation:** `shared/scripts/semver.sh` + `.github/workflows/auto-semver.yml`
+2. **Mobile & Web:** `SemVer.kt` (Android), `SemVer.swift` (iOS/macOS), `sdks/web/updora.js` (JS/TS), `sdks/dart/lib/updora.dart` (Dart/Flutter)
+3. **Desktop & Systems:** `sdks/windows/src/Updora/SemVer.cs` (C#/.NET), `sdks/linux/updora/core.py` (Python), `sdks/rust/src/lib.rs` (Rust), `sdks/go/updora.go` (Go), `sdks/cpp/include/updora.hpp` (C++20 / C ABI)
 
 > Host apps using the Updora Android library are never locked to SemVer and can pass any custom `VersionComparator` via `UpdateConfig.versionComparator`.
 

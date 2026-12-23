@@ -22,3 +22,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "updora"
 include(":updora", ":sample")
+project(":updora").projectDir = file("sdks/android")
+project(":sample").projectDir = file("examples/android-sample")

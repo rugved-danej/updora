@@ -24,14 +24,14 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
 
       - name: Run web tests
-        run: node --test web/test.mjs
+        run: node --test sdks/web/test.mjs
 
       - name: Sync version from version.properties
         run: |
           VER="$(grep '^VERSION_NAME=' version.properties | cut -d= -f2)"
           node -e "
             const fs = require('fs');
-            for (const f of ['web/package.json', 'web/jsr.json']) {
+            for (const f of ['sdks/web/package.json', 'sdks/web/jsr.json']) {
               const j = JSON.parse(fs.readFileSync(f, 'utf8'));
               j.version = '${VER}';
               fs.writeFileSync(f, JSON.stringify(j, null, 2) + '\n');
@@ -47,7 +47,7 @@ jobs:
             echo "updora@${VER} is already published on npm; skipping."
             exit 0
           fi
-          cd web
+          cd sdks/web
           if [ -n "$NODE_AUTH_TOKEN" ]; then
             npm publish --access public
           else

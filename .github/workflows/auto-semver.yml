@@ -27,7 +27,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          chmod +x scripts/semver.sh
+          chmod +x shared/scripts/semver.sh
           LAST_TAG="$(git describe --tags --abbrev=0 2>/dev/null || echo '')"
           if [ -z "$LAST_TAG" ]; then
             RANGE="HEAD~1..HEAD"
@@ -37,7 +37,7 @@ jobs:
 
           CUR_NAME="$(grep '^VERSION_NAME=' version.properties | cut -d= -f2)"
           CUR_CODE="$(grep '^VERSION_CODE=' version.properties | cut -d= -f2)"
-          read -r BUMP NEXT_NAME <<< "$(bash scripts/semver.sh "$CUR_NAME" "$RANGE")"
+          read -r BUMP NEXT_NAME <<< "$(bash shared/scripts/semver.sh "$CUR_NAME" "$RANGE")"
 
           echo "Last tag: ${LAST_TAG:-none} | Current: $CUR_NAME | Bump: $BUMP | Next: $NEXT_NAME"
           if [ "$BUMP" = "NONE" ]; then

@@ -1,6 +1,6 @@
 # Web, PWA & Hybrid Integration Guide
 
-`updora` on npm is a zero-dependency ES module (`web/updora.js` + `web/updora.d.ts`) that shares Updora's **SemVer 2.0.0** rules and JSON manifest format with Android.
+`updora` on npm is a zero-dependency ES module (`sdks/web/updora.js` + `sdks/web/updora.d.ts`) that shares Updora's **SemVer 2.0.0** rules and JSON manifest format with Android.
 
 Works with:
 - Vanilla HTML / JS / TypeScript
@@ -15,10 +15,10 @@ Works with:
 npm install updora
 ```
 
-Or copy `web/updora.js` (and `web/updora.d.ts` for TypeScript) directly into your project. Run tests locally with:
+Or copy `sdks/web/updora.js` (and `sdks/web/updora.d.ts` for TypeScript) directly into your project. Run tests locally with:
 
 ```bash
-node --test web/test.mjs
+node --test sdks/web/test.mjs
 ```
 
 ## 2. Check GitHub Releases or a Manifest
@@ -54,7 +54,7 @@ if (result.available) {
 
 ## 3. Dual-Channel Manifest Format
 
-One JSON file can serve **both** Android and Web across `stable` and `prerelease` channels (see `schemas/manifest.schema.json`):
+One JSON file can serve **both** Android and Web across `stable` and `prerelease` channels (see `shared/manifest.schema.json`):
 
 ```json
 {
@@ -92,7 +92,7 @@ One JSON file can serve **both** Android and Web across `stable` and `prerelease
 Generate a manifest automatically in CI:
 
 ```bash
-node scripts/manifest.mjs \
+node shared/scripts/manifest.mjs \
   --repo owner/repo \
   --version 1.2.0 \
   --apk dist/app.apk \

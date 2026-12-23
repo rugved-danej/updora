@@ -34,7 +34,7 @@
 - **Minimal monochrome default:** Pure obsidian (`#080808`) and crisp white (`#FFFFFF`) out of the box, with `UpdoraColors.obsidian()`, `UpdoraColors.light()`, or `UpdoraColors.fromMaterialScheme()` to match any brand in one line.
 - **Material 3 Expressive UI:** Full-screen update sheet with a vertical changelog timeline, summary step card, inline `` `code` `` chips, shimmer loading states, a **wavy circular progress ring**, pulsing logo install view, and bouncy completion check.
 - **Built-in SemVer 2.0.0:** Parse, compare, bump, and classify Conventional Commits (`feat:`, `fix:`, `perf:`, `feat!:`) right inside Kotlin, JavaScript, and GitHub Actions.
-- **Android + Web from one manifest:** Android's `JsonReleaseSource` and the zero-dependency `updora` module read the exact same `update-manifest.json` schema.
+- **Android + Web from one manifest:** Android's `JsonReleaseSource` and the zero-dependency `updora` module read the exact same `shared/manifest.schema.json` format.
 - **Safe by default:** Deduplicated per-channel checks, streaming SHA-256 verification, APK archive validation, metered-data prompt, and helpful error messages.
 
 ---
@@ -43,29 +43,31 @@
 
 ```text
 updora/
-├── updora/                         # Android library (published via JitPack)
-│   └── src/main/java/dev/rugved/updora/
-│       ├── Updora.kt               # One-line setup helpers (github / manifest / create)
-│       ├── core/                   # SemVer 2.0.0, UpdateConfig, UpdateModels
-│       ├── source/                 # ReleaseSource, GitHubReleaseSource, JsonReleaseSource
-│       ├── engine/                 # UpdateRepository, UpdateController, UpdateInstaller
-│       ├── extension/              # Unrestricted UpdoraExtension & UpdoraExtensionHost
-│       ├── background/             # WorkManager worker & update notifications
-│       ├── changelog/              # Markdown changelog & release-notes parser
-│       └── ui/                     # UpdoraTheme, WavyProgressRing, Timeline, Dialogs, Previews
-├── sample/                         # Interactive playground APK (offline demo + live check + theme switcher)
-├── ios/                            # Swift Package for iOS 16+ (Mobile UI parity + tests)
-├── macos/                          # Swift Package & CLI for macOS 13+ (Desktop UI parity + tests)
-├── windows/                        # .NET 8, WPF Desktop UI, PowerShell & xUnit tests
-├── linux/                          # Python 3, Tkinter Desktop UI, Bash CLI & unittest suite
-├── web/                            # updora: zero-dependency ESM helper for PWAs, WebViews & Electron
-├── dart/                           # Zero-dependency Dart & Flutter SDK + tests
-├── go/                             # Zero-dependency Go SDK + tests
-├── cpp/                            # Header-only C++20 & C ABI SDK + tests
-├── rust/                           # Zero-dependency Rust crate (SemVer, ReleaseAsset, ExtensionHost)
-├── schemas/                        # Shared manifest.schema.json
-├── scripts/                        # semver.sh & manifest.mjs
-├── docs/                           # Guides (android.md, web.md, semver.md) & media assets
+├── sdks/                           # All platform & language client SDKs
+│   ├── android/                    # Gradle library `:updora` (Kotlin & Java Compose UI)
+│   │   └── src/main/java/dev/rugved/updora/
+│   │       ├── Updora.kt           # One-line setup helpers (github / manifest / create)
+│   │       ├── core/               # SemVer 2.0.0, UpdateConfig, UpdateModels
+│   │       ├── source/             # ReleaseSource, GitHubReleaseSource, JsonReleaseSource
+│   │       ├── engine/             # UpdateRepository, UpdateController, UpdateInstaller
+│   │       ├── extension/          # Unrestricted UpdoraExtension & UpdoraExtensionHost
+│   │       ├── background/         # WorkManager worker & update notifications
+│   │       ├── changelog/          # Markdown changelog & release-notes parser
+│   │       └── ui/                 # UpdoraTheme, WavyProgressRing, Timeline, Dialogs, Previews
+│   ├── apple/                      # iOS 16+ & macOS 13+ Swift Packages + macOS CLI
+│   │   ├── ios/                    # Mobile UI parity (UpdoraSheet, WavyProgressRing, tests)
+│   │   └── macos/                  # Desktop UI parity (UpdoraDesktopWindow, tests, CLI)
+│   ├── windows/                    # Updora.sln (.NET 8, WPF Desktop UI, PowerShell CLI, xUnit)
+│   ├── linux/                      # Python package (`updora`), Tkinter Desktop UI, Bash CLI, unittest
+│   ├── web/                        # npm `updora` zero-deps ESM helper for PWAs, WebViews & Electron
+│   ├── dart/                       # Dart & Flutter SDK + tests
+│   ├── go/                         # Go module + tests
+│   ├── rust/                       # Rust crate (`SemVer`, `ExtensionHost`, `UpdoraExtension`)
+│   └── cpp/                        # C++20 header-only library & C ABI (`include/`, `src/`, `tests/`)
+├── examples/                       # Interactive playground & example apps
+│   └── android-sample/             # Gradle app `:sample` (offline demo + live check + theme switcher)
+├── shared/                         # manifest.schema.json + semver.sh & manifest.mjs scripts
+├── docs/                           # Guides (android.md, web.md, platforms.md, semver.md) & media
 └── .github/                        # YAML issue templates, PR template, CI / Auto-SemVer / Release workflows
 ```
 
@@ -218,10 +220,10 @@ Include `updater/` in `res/xml/file_paths.xml`:
 
 ## Web, PWA, Capacitor & Electron (`updora`)
 
-Updora ships a zero-dependency ES module (`web/updora.js` + `web/updora.d.ts`) that shares the same SemVer rules and JSON manifest (`schemas/manifest.schema.json`):
+Updora ships a zero-dependency ES module (`sdks/web/updora.js` + `sdks/web/updora.d.ts`) that shares the same SemVer rules and JSON manifest (`shared/manifest.schema.json`):
 
 ```js
-import { checkForUpdate, mountUpdateBanner, registerServiceWorkerUpdates } from "./web/updora.js";
+import { checkForUpdate, mountUpdateBanner, registerServiceWorkerUpdates } from "./sdks/web/updora.js";
 
 const result = await checkForUpdate({
   currentVersion: "1.0.0",
@@ -241,7 +243,7 @@ registerServiceWorkerUpdates("/sw.js", () => {
 });
 ```
 
-Open [`web/demo.html`](web/demo.html) in a browser to try it immediately.
+Open [`sdks/web/demo.html`](sdks/web/demo.html) in a browser to try it immediately.
 
 ---
 
@@ -253,16 +255,16 @@ Every platform is backed by automated CI tests in [`.github/workflows/ci.yml`](.
 
 | Platform | Status | Folder | Usage |
 |---|---|---|---|
-| **Android** | Stable | [`updora/`](updora/) | JitPack / GitHub Packages (`dev.rugved:updora`) |
-| **iOS** | Stable | [`ios/`](ios/) | Swift Package Manager (`UpdoraClient`, `UpdoraSheet`, `UpdoraInAppNotification`, `UpdoraFloatingDock`) |
-| **macOS** | Stable | [`macos/`](macos/) | Swift Package Manager (`UpdoraDesktopWindow`) or `updora-macos.sh` |
-| **Windows (.NET 8 / WPF)** | Stable | [`windows/`](windows/) | `Updora.csproj` + `Updora.Desktop` (`UpdoraDesktopWindow`) or `update.ps1` |
-| **Linux (Python / Tk / Bash)** | Stable | [`linux/`](linux/) | `updora.py` + `updora_ui.py` (`show_updora_desktop_window`) or `updora.sh` |
-| **Web / Electron / Tauri** | Stable | [`web/`](web/) | `npm install updora` (`web/updora.js`) |
-| **Dart / Flutter** | Stable | [`dart/`](dart/) | `dart/pubspec.yaml` (`lib/updora.dart`, `SemVer`, `ExtensionHost`) |
-| **Go** | Stable | [`go/`](go/) | `go/go.mod` (`ParseSemVer`, `DownloadAndVerify`, `ExtensionHost`) |
-| **C++20 / C ABI** | Stable | [`cpp/`](cpp/) | `cpp/include/updora.hpp` + `updora.h` (`updora_is_newer`, `ExtensionHost`) |
-| **Rust** | Stable | [`rust/`](rust/) | `rust/Cargo.toml` (`SemVer`, `ExtensionHost`, `UpdoraExtension`) |
+| **Android** | Stable | [`sdks/android/`](sdks/android/) | JitPack / GitHub Packages (`dev.rugved:updora`) |
+| **iOS** | Stable | [`sdks/apple/ios/`](sdks/apple/ios/) | Swift Package Manager (`UpdoraClient`, `UpdoraSheet`, `UpdoraInAppNotification`, `UpdoraFloatingDock`) |
+| **macOS** | Stable | [`sdks/apple/macos/`](sdks/apple/macos/) | Swift Package Manager (`UpdoraDesktopWindow`) or `updora-macos.sh` |
+| **Windows (.NET 8 / WPF)** | Stable | [`sdks/windows/`](sdks/windows/) | `Updora.sln` (`Updora`, `Updora.Desktop`, `Updora.Tests`) or `cli/update.ps1` |
+| **Linux (Python / Tk / Bash)** | Stable | [`sdks/linux/`](sdks/linux/) | `updora` package (`core`, `ui`) or `cli/updora.sh` |
+| **Web / Electron / Tauri** | Stable | [`sdks/web/`](sdks/web/) | `npm install updora` (`sdks/web/updora.js`) |
+| **Dart / Flutter** | Stable | [`sdks/dart/`](sdks/dart/) | `sdks/dart/pubspec.yaml` (`lib/updora.dart`, `SemVer`, `ExtensionHost`) |
+| **Go** | Stable | [`sdks/go/`](sdks/go/) | `sdks/go/go.mod` (`ParseSemVer`, `DownloadAndVerify`, `ExtensionHost`) |
+| **C++20 / C ABI** | Stable | [`sdks/cpp/`](sdks/cpp/) | `sdks/cpp/include/updora.hpp` + `updora.h` (`updora_is_newer`, `ExtensionHost`) |
+| **Rust** | Stable | [`sdks/rust/`](sdks/rust/) | `sdks/rust/Cargo.toml` (`SemVer`, `ExtensionHost`, `UpdoraExtension`) |
 
 See [`docs/platforms.md`](docs/platforms.md) for tests and code examples on every OS.
 
@@ -270,9 +272,9 @@ See [`docs/platforms.md`](docs/platforms.md) for tests and code examples on ever
 
 ## Repository SemVer & Automated Releases
 
-> Note: Updora's automated SemVer workflows (`auto-semver.yml`, `version.properties`, `scripts/semver.sh`) manage versioning for **this Updora repository** itself. Host apps using the Updora library are never locked to SemVer and can pass any custom `VersionComparator` via `UpdateConfig.versionComparator`.
+> Note: Updora's automated SemVer workflows (`auto-semver.yml`, `version.properties`, `shared/scripts/semver.sh`) manage versioning for **this Updora repository** itself. Host apps using the Updora library are never locked to SemVer and can pass any custom `VersionComparator` via `UpdateConfig.versionComparator`.
 
-Both Android (`SemVer.kt`) and Web (`web/updora.js`) include full SemVer parsing, precedence ordering, and Conventional Commit classification:
+Both Android (`SemVer.kt`) and Web (`sdks/web/updora.js`) include full SemVer parsing, precedence ordering, and Conventional Commit classification:
 
 ```kotlin
 SemVer.classifyCommit("feat(ui): add light mode")      // SemVerBump.MINOR
@@ -322,12 +324,12 @@ The playground includes:
 
 ```bash
 ./gradlew :updora:testDebugUnitTest :updora:assembleRelease :sample:assembleDebug
-node --test web/test.mjs
-python3 -m unittest discover -s linux -p "test_*.py" -v
-dart run dart/test/updora_test.dart
-(cd go && go test -v ./...)
-c++ -std=c++20 -Wall -Wextra -Icpp/include cpp/src/updora_c.cpp cpp/tests/updora_test.cpp -o updora_test && ./updora_test
-cargo test --manifest-path rust/Cargo.toml
+node --test sdks/web/test.mjs
+python3 -m unittest discover -s sdks/linux/tests -p "test_*.py" -v
+dart run sdks/dart/test/updora_test.dart
+(cd sdks/go && go test -v ./...)
+c++ -std=c++20 -Wall -Wextra -Isdks/cpp/include sdks/cpp/src/updora_c.cpp sdks/cpp/tests/updora_test.cpp -o updora_test && ./updora_test
+cargo test --manifest-path sdks/rust/Cargo.toml
 ```
 
 ## License

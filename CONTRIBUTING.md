@@ -15,7 +15,7 @@ You can test the same logic locally:
 
 ```bash
 # Bash (matches GitHub Actions)
-./scripts/semver.sh 1.0.0 HEAD~3..HEAD
+./shared/scripts/semver.sh 1.0.0 HEAD~3..HEAD
 
 # Kotlin (inside Updora)
 SemVer.classifyCommit("feat(ui): add theme override") // SemVerBump.MINOR
@@ -28,15 +28,15 @@ SemVer.classifyCommit("feat(ui): add theme override") // SemVerBump.MINOR
 ./gradlew :updora:testDebugUnitTest :updora:assembleRelease :sample:assembleDebug
 
 # Web, Linux Python, Dart, Go, C++, Rust, Swift, and .NET tests
-node --test web/test.mjs
-python3 -m unittest discover -s linux -p "test_*.py" -v
-dart run dart/test/updora_test.dart
-(cd go && go test -v ./...)
-c++ -std=c++20 -Wall -Wextra -Icpp/include cpp/src/updora_c.cpp cpp/tests/updora_test.cpp -o updora_test && ./updora_test
-cargo test --manifest-path rust/Cargo.toml
-swift test --package-path ios
-swift test --package-path macos
-dotnet test windows/Updora.Tests/UpdoraTests.csproj
+node --test sdks/web/test.mjs
+python3 -m unittest discover -s sdks/linux/tests -p "test_*.py" -v
+dart run sdks/dart/test/updora_test.dart
+(cd sdks/go && go test -v ./...)
+c++ -std=c++20 -Wall -Wextra -Isdks/cpp/include sdks/cpp/src/updora_c.cpp sdks/cpp/tests/updora_test.cpp -o updora_test && ./updora_test
+cargo test --manifest-path sdks/rust/Cargo.toml
+swift test --package-path sdks/apple/ios
+swift test --package-path sdks/apple/macos
+dotnet test sdks/windows/tests/Updora.Tests/UpdoraTests.csproj
 ```
 
 ## Opening Issues & PRs

@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.1] (2026-12-23)
+
+- fix(web): add npm package README and chain release workflows cleanly
+
 ## [1.0.0] (2026-12-23)
 
 ### Features

@@ -159,6 +159,7 @@ jobs:
           # Self-contained single-file WPF GUI sample executable
           $stageExe = New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP/updora-windows-exe"
           dotnet publish examples/windows-sample/App.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output "$stageExe"
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with $LASTEXITCODE" }
           Copy-Item "$stageExe/Updora.Sample.exe" "dist/updora-sample-windows-x64-$tag.exe"
           $out = & "dist/updora-sample-windows-x64-$tag.exe" --cli | Out-String
           Write-Host $out

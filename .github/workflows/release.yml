@@ -5,13 +5,21 @@ on:
     tags:
       - 'v*.*.*'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish or update (defaults to current ref)'
+        required: false
+        type: string
 
 permissions:
   contents: write
 
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+
 jobs:
-  release:
-    name: Build AAR, Sample APK, Manifest & Publish
+  android:
+    name: Build Android (AAR & Sample APK)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
@@ -23,41 +31,195 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Node.js 24
-        uses: actions/setup-node@v5
-        with:
-          node-version: '24'
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
-      - name: Run Android & Web tests
+      - name: Run Android tests & build release artifacts
         run: |
-          ./gradlew :updora:testDebugUnitTest
-          node --test sdks/web/test.mjs
-
-      - name: Build AAR & Sample APK
-        run: ./gradlew :updora:assembleRelease :sample:assembleRelease
-
-      - name: Stage release assets & manifest
-        run: |
-          TAG="${GITHUB_REF_NAME}"
+          ./gradlew :updora:testDebugUnitTest :updora:assembleRelease :sample:assembleRelease
           mkdir -p dist
-          cp sdks/android/build/outputs/aar/updora-release.aar "dist/updora-${TAG}.aar"
-          cp examples/android-sample/build/outputs/apk/release/sample-release.apk "dist/updora-sample-${TAG}.apk"
+          cp sdks/android/build/outputs/aar/updora-release.aar "dist/updora-${RELEASE_TAG}.aar"
+          cp examples/android-sample/build/outputs/apk/release/sample-release.apk "dist/updora-sample-${RELEASE_TAG}.apk"
+
+      - name: Upload Android artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-android
+          path: dist/*
+          if-no-files-found: error
+
+  linux-packages:
+    name: Build Web, Linux, Dart, Go, Rust & C++ (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Package Web, Linux, Dart, Go, Rust & C++ artifacts
+        run: |
+          mkdir -p dist
+
+          # Web (JS/TS npm tarball)
+          node --test sdks/web/test.mjs
+          npm pack ./sdks/web --pack-destination dist
+          mv dist/updora-*.tgz "dist/updora-web-${RELEASE_TAG}.tgz"
+
+          # Linux (Python SDK + CLI)
+          python3 -m unittest discover -s sdks/linux/tests -p "test_*.py" -v
+          bash -n sdks/linux/cli/update.sh sdks/apple/macos/cli/update.sh
+          tar --exclude='__pycache__' --exclude='*.pyc' -czf "dist/updora-linux-${RELEASE_TAG}.tar.gz" -C sdks linux
+
+          # Dart / Flutter SDK source package
+          tar --exclude='.dart_tool' -czf "dist/updora-dart-${RELEASE_TAG}.tar.gz" -C sdks dart
+
+          # Go module source package
+          tar -czf "dist/updora-go-${RELEASE_TAG}.tar.gz" -C sdks go
+
+          # Rust crate archive
+          cargo package --manifest-path sdks/rust/Cargo.toml --no-verify --allow-dirty
+          cp sdks/rust/target/package/updora-*.crate "dist/updora-rust-${RELEASE_TAG}.crate"
+
+          # C++20 / C ABI (Linux x86_64 shared + static libraries + headers)
+          STAGE="$(mktemp -d)"
+          mkdir -p "${STAGE}/include" "${STAGE}/lib"
+          cp sdks/cpp/include/* "${STAGE}/include/"
+          c++ -std=c++20 -O2 -fPIC -Wall -Wextra -Isdks/cpp/include -shared sdks/cpp/src/c_api.cpp -o "${STAGE}/lib/libupdora.so"
+          c++ -std=c++20 -O2 -fPIC -Wall -Wextra -Isdks/cpp/include -c sdks/cpp/src/c_api.cpp -o "${STAGE}/c_api.o"
+          ar rcs "${STAGE}/lib/libupdora.a" "${STAGE}/c_api.o"
+          rm -f "${STAGE}/c_api.o"
+          tar -czf "dist/updora-cpp-linux-x86_64-${RELEASE_TAG}.tar.gz" -C "${STAGE}" include lib
+          rm -rf "${STAGE}"
+
+      - name: Upload Linux/cross-language artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-linux-packages
+          path: dist/*
+          if-no-files-found: error
+
+  windows:
+    name: Build Windows (.NET NuGet & WPF Zip)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Test, pack NuGet & bundle Windows desktop SDK
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $tag = $env:RELEASE_TAG
+          dotnet test sdks/windows/tests/Tests/Tests.csproj --configuration Release
+          dotnet pack sdks/windows/src/Core/Core.csproj --configuration Release --output dist
+          $stage = New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP/updora-windows"
+          dotnet publish sdks/windows/src/Desktop/Desktop.csproj --configuration Release --output "$stage/desktop"
+          New-Item -ItemType Directory -Force -Path "$stage/cli" | Out-Null
+          Copy-Item sdks/windows/cli/update.ps1 "$stage/cli/update.ps1"
+          Compress-Archive -Path "$stage/*" -DestinationPath "dist/updora-windows-$tag.zip" -Force
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-windows
+          path: dist/*
+          if-no-files-found: error
+
+  apple:
+    name: Build iOS, macOS (Swift) & C++ (macOS)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+
+      - name: Test Swift packages & archive iOS, macOS, and C++ artifacts
+        run: |
+          mkdir -p dist
+          swift test --package-path sdks/apple/ios
+          swift test --package-path sdks/apple/macos
+          tar --exclude='.build' --exclude='.swiftpm' -czf "dist/updora-ios-${RELEASE_TAG}.tar.gz" -C sdks/apple ios
+          tar --exclude='.build' --exclude='.swiftpm' -czf "dist/updora-macos-${RELEASE_TAG}.tar.gz" -C sdks/apple macos
+
+          # C++20 / C ABI (macOS arm64 dynamic + static libraries + headers)
+          STAGE="$(mktemp -d)"
+          mkdir -p "${STAGE}/include" "${STAGE}/lib"
+          cp sdks/cpp/include/* "${STAGE}/include/"
+          c++ -std=c++20 -O2 -fPIC -Wall -Wextra -Isdks/cpp/include -dynamiclib sdks/cpp/src/c_api.cpp -o "${STAGE}/lib/libupdora.dylib"
+          c++ -std=c++20 -O2 -fPIC -Wall -Wextra -Isdks/cpp/include -c sdks/cpp/src/c_api.cpp -o "${STAGE}/c_api.o"
+          ar rcs "${STAGE}/lib/libupdora.a" "${STAGE}/c_api.o"
+          rm -f "${STAGE}/c_api.o"
+          tar -czf "dist/updora-cpp-macos-arm64-${RELEASE_TAG}.tar.gz" -C "${STAGE}" include lib
+          rm -rf "${STAGE}"
+
+      - name: Upload Apple artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-apple
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish Multi-Platform Release & Manifest
+    needs: [android, linux-packages, windows, apple]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate unified manifest & SHA256SUMS.txt
+        run: |
+          TAG="${RELEASE_TAG}"
+          ls -lh dist/
           node shared/scripts/manifest.mjs \
             --repo "${GITHUB_REPOSITORY}" \
             --version "${TAG}" \
             --apk "dist/updora-sample-${TAG}.apk" \
+            --asset "web=dist/updora-web-${TAG}.tgz" \
+            --asset "linux=dist/updora-linux-${TAG}.tar.gz" \
+            --asset "windows=dist/updora-windows-${TAG}.zip" \
+            --asset "ios=dist/updora-ios-${TAG}.tar.gz" \
+            --asset "macos=dist/updora-macos-${TAG}.tar.gz" \
+            --asset "dart=dist/updora-dart-${TAG}.tar.gz" \
+            --asset "go=dist/updora-go-${TAG}.tar.gz" \
+            --asset "rust=dist/updora-rust-${TAG}.crate" \
+            --asset "cpp=dist/updora-cpp-linux-x86_64-${TAG}.tar.gz" \
             --out "dist/update-manifest.json"
+          (cd dist && sha256sum $(ls -1 | grep -v '^SHA256SUMS\.txt$' | sort) > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: Updora ${{ github.ref_name }}
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: Updora ${{ env.RELEASE_TAG }}
+          prerelease: ${{ contains(env.RELEASE_TAG, '-') }}
           generate_release_notes: true
           files: dist/*

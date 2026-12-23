@@ -7,6 +7,9 @@ let package = Package(
         .iOS(.v16),
         .macOS(.v13)
     ],
+    products: [
+        .executable(name: "App", targets: ["App"])
+    ],
     dependencies: [
         .package(path: "../../sdks/apple/ios")
     ],

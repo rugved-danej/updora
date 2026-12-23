@@ -222,10 +222,10 @@ jobs:
           "./dist/updora-sample-macos-arm64-${RELEASE_TAG}"
 
           # iOS unsigned Simulator binary (real-device .ipa requires Apple signing certs)
-          (cd examples/ios-sample && xcodebuild -scheme App -destination 'generic/platform=iOS Simulator' -configuration Release -derivedDataPath "${RUNNER_TEMP}/ios-dd" CODE_SIGNING_ALLOWED=NO build)
-          IOS_OUT="${RUNNER_TEMP}/ios-dd/Build/Products/Release-iphonesimulator"
-          test -e "${IOS_OUT}/App"
-          tar -czf "dist/updora-sample-ios-sim-${RELEASE_TAG}.tar.gz" -C "${IOS_OUT}" App
+          (cd examples/ios-sample && xcodebuild -list && xcodebuild -scheme App -destination 'generic/platform=iOS Simulator' -configuration Release -derivedDataPath "${RUNNER_TEMP}/ios-dd" CODE_SIGNING_ALLOWED=NO build)
+          IOS_BIN="$(find "${RUNNER_TEMP}/ios-dd/Build/Products/Release-iphonesimulator" -maxdepth 2 -type f -name App | head -n 1)"
+          test -n "${IOS_BIN}" && test -f "${IOS_BIN}"
+          tar -czf "dist/updora-sample-ios-sim-${RELEASE_TAG}.tar.gz" -C "$(dirname "${IOS_BIN}")" "$(basename "${IOS_BIN}")"
 
           # Rust native macOS arm64 sample executable
           cargo build --release --manifest-path examples/rust-sample/Cargo.toml

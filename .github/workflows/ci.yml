@@ -109,7 +109,7 @@ jobs:
         run: |
           dotnet test sdks/windows/tests/Tests/Tests.csproj --configuration Release
           dotnet build sdks/windows/src/Desktop/Desktop.csproj --configuration Release
-          dotnet run --project examples/windows-sample/App.csproj --configuration Release
+          dotnet run --project examples/windows-sample/App.csproj --configuration Release -- --cli
 
       - name: Syntax-check PowerShell updater
         shell: pwsh

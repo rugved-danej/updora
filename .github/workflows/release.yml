@@ -41,8 +41,8 @@ jobs:
         run: |
           ./gradlew :updora:testDebugUnitTest :updora:assembleRelease :sample:assembleRelease
           mkdir -p dist
-          cp sdks/android/build/outputs/aar/updora-release.aar "dist/updora-${RELEASE_TAG}.aar"
-          cp examples/android-sample/build/outputs/apk/release/sample-release.apk "dist/updora-sample-${RELEASE_TAG}.apk"
+          cp sdks/android/build/outputs/aar/updora-release.aar "dist/updora-android-${RELEASE_TAG}.aar"
+          cp examples/android-sample/build/outputs/apk/release/sample-release.apk "dist/updora-sample-android-${RELEASE_TAG}.apk"
 
       - name: Upload Android artifacts
         uses: actions/upload-artifact@v7
@@ -182,11 +182,13 @@ jobs:
           Copy-Item sdks/windows/cli/update.ps1 "$stage/cli/update.ps1"
           Compress-Archive -Path "$stage/*" -DestinationPath "dist/updora-windows-$tag.zip" -Force
 
-          # Self-contained single-file .NET sample executable
+          # Self-contained single-file WPF GUI sample executable
           $stageExe = New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP/updora-windows-exe"
           dotnet publish examples/windows-sample/App.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output "$stageExe"
-          Copy-Item "$stageExe/App.exe" "dist/updora-sample-windows-x64-$tag.exe"
-          & "dist/updora-sample-windows-x64-$tag.exe"
+          Copy-Item "$stageExe/Updora.Sample.exe" "dist/updora-sample-windows-x64-$tag.exe"
+          $out = & "dist/updora-sample-windows-x64-$tag.exe" --cli | Out-String
+          Write-Host $out
+          if ($LASTEXITCODE -ne 0) { throw "Windows sample --cli exited with $LASTEXITCODE" }
 
           # Native Rust Windows sample executable
           cargo build --release --manifest-path examples/rust-sample/Cargo.toml
@@ -278,7 +280,7 @@ jobs:
           node shared/scripts/manifest.mjs \
             --repo "${GITHUB_REPOSITORY}" \
             --version "${TAG}" \
-            --apk "dist/updora-sample-${TAG}.apk" \
+            --apk "dist/updora-sample-android-${TAG}.apk" \
             --asset "web=dist/updora-sample-web-${TAG}.html" \
             --asset "linux=dist/updora-sample-linux-x86_64-${TAG}" \
             --asset "windows=dist/updora-sample-windows-x64-${TAG}.exe" \

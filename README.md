@@ -286,8 +286,8 @@ See [`docs/platforms.md`](docs/platforms.md) for tests and code examples on ever
 
 Releases are created manually: update `version.properties` and `CHANGELOG.md`, push a signed tag `vX.Y.Z` to trigger `release.yml`, and publish the GitHub Release to publish packages (`publish-npm.yml` and `publish-pkg.yml`).
 
-- `updora-vX.Y.Z.aar`
-- `updora-sample-vX.Y.Z.apk`
+- `updora-android-vX.Y.Z.aar`
+- `updora-sample-android-vX.Y.Z.apk`
 - `update-manifest.json`
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for commit conventions.

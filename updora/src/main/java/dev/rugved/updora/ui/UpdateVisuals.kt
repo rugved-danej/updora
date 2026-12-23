@@ -311,7 +311,11 @@ internal fun ShimmerBox(
         label = "shimmerShift"
     )
     val brush = Brush.linearGradient(
-        colors = listOf(colors.surface, colors.surfaceElevated.copy(alpha = 0.85f), colors.surface),
+        colors = listOf(
+            colors.surfaceElevated.copy(alpha = 0.55f),
+            colors.outline.copy(alpha = 0.85f),
+            colors.surfaceElevated.copy(alpha = 0.55f)
+        ),
         start = Offset(shift, 0f),
         end = Offset(shift + 300f, 100f)
     )

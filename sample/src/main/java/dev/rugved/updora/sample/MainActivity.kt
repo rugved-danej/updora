@@ -1,5 +1,6 @@
 package dev.rugved.updora.sample
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -32,10 +33,21 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import android.widget.Toast
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableFloatStateOf
+import dev.rugved.updora.ui.SheetStyle
+import dev.rugved.updora.ui.UpdoraShapes
+import dev.rugved.updora.ui.UpdoraUiSpec
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +68,7 @@ import dev.rugved.updora.Updora
 import dev.rugved.updora.background.UpdateCheckWorker
 import dev.rugved.updora.core.AutoUpdatePolicy
 import dev.rugved.updora.core.ChangelogEntry
+import dev.rugved.updora.core.ChangelogMode
 import dev.rugved.updora.core.ChangelogSection
 import dev.rugved.updora.core.ReleaseAsset
 import dev.rugved.updora.core.ReleaseChannel
@@ -64,7 +77,8 @@ import dev.rugved.updora.core.UpdateStage
 import dev.rugved.updora.core.UpdateState
 import dev.rugved.updora.engine.UpdateController
 import dev.rugved.updora.ui.AutoUpdatePolicyDialog
-import dev.rugved.updora.ui.UpdateAvailableBanner
+import dev.rugved.updora.ui.UpdateFloatingDock
+import dev.rugved.updora.ui.UpdateInAppNotification
 import dev.rugved.updora.ui.UpdateSheetDialog
 import dev.rugved.updora.ui.UpdoraColors
 import dev.rugved.updora.ui.UpdoraTheme
@@ -75,12 +89,8 @@ import kotlinx.coroutines.launch
 private data class ThemePreset(val name: String, val swatch: Color, val isLight: Boolean, val colors: UpdoraColors)
 
 private val themePresets = listOf(
-    ThemePreset("Obsidian", Color(0xFFFFFFFF), false, UpdoraColors.obsidian()),
-    ThemePreset("Light", Color(0xFF0A0A0B), true, UpdoraColors.light()),
-    ThemePreset("Emerald", Color(0xFF22C55E), false, UpdoraColors.obsidian(accent = Color(0xFF22C55E))),
-    ThemePreset("Crimson", Color(0xFFEF4444), false, UpdoraColors.obsidian(accent = Color(0xFFEF4444))),
-    ThemePreset("Amber", Color(0xFFF59E0B), false, UpdoraColors.obsidian(accent = Color(0xFFF59E0B))),
-    ThemePreset("Ocean", Color(0xFF38BDF8), false, UpdoraColors.obsidian(accent = Color(0xFF38BDF8)))
+    ThemePreset("Dark", Color(0xFFFFFFFF), false, UpdoraColors.obsidian()),
+    ThemePreset("Light", Color(0xFF0A0A0B), true, UpdoraColors.light())
 )
 
 /**
@@ -96,11 +106,37 @@ class MainActivity : ComponentActivity() {
     private var selectedChannel = ReleaseChannel.STABLE
     private var selectedPolicy = AutoUpdatePolicy.WIFI_ONLY
     private lateinit var updater: UpdateController
+    private var onOpenUpdateSheetFromNotification: (() -> Unit)? = null
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        updater.handleIntent(intent) {
+            onOpenUpdateSheetFromNotification?.invoke()
+        }
+    }
+
+    private fun buildLiveController(
+        owner: String,
+        repo: String,
+        currentVersion: String,
+        changelogMode: ChangelogMode
+    ): UpdateController = Updora.github(
+        context = this,
+        owner = owner.trim().ifEmpty { "rugved-danej" },
+        repo = repo.trim().ifEmpty { "updora" },
+        currentVersion = currentVersion.trim().ifEmpty { BuildConfig.VERSION_NAME },
+        appName = repo.trim().ifEmpty { "Updora Sample" },
+        channelProvider = { selectedChannel },
+        policyProvider = { selectedPolicy },
+        interval = UpdateCheckInterval.DAILY,
+        changelogMode = changelogMode,
+        enableBackgroundChecks = false
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // One-line setup for GitHub Releases + automatic WorkManager background checks.
         updater = Updora.github(
             context = this,
             owner = "rugved-danej",
@@ -114,40 +150,85 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             var activePreset by remember { mutableStateOf(themePresets.first()) }
-            val liveState by updater.state.collectAsState()
+            var customAccentHex by remember { mutableStateOf("") }
+            var sheetStyle by remember { mutableStateOf(SheetStyle.FULL_DIALOG) }
+            var cornerDp by remember { mutableFloatStateOf(20f) }
+            var strokeDp by remember { mutableFloatStateOf(10f) }
+            var waveDp by remember { mutableFloatStateOf(30f) }
+            var showJsonDialog by remember { mutableStateOf(false) }
+            var jsonDraft by remember {
+                mutableStateOf("""{"dark":true,"accent":"#00B8B0","sheetStyle":"BOTTOM_SHEET","cardCorner":24}""")
+            }
+
+            var repoOwner by remember { mutableStateOf("rugved-danej") }
+            var repoName by remember { mutableStateOf("updora") }
+            var testCurrentVersion by remember { mutableStateOf(BuildConfig.VERSION_NAME) }
+            var selectedChangelogMode by remember { mutableStateOf(ChangelogMode.AUTO) }
+            var activeController by remember { mutableStateOf(updater) }
+            val liveState by activeController.state.collectAsState()
             var showLiveDialog by remember { mutableStateOf(false) }
             var showDemoDialog by remember { mutableStateOf(false) }
+            var showTopNotification by remember { mutableStateOf(true) }
             var showPolicyDialog by remember { mutableStateOf(false) }
             var demoState by remember { mutableStateOf(buildDemoState(UpdateStage.AVAILABLE)) }
+            var demoDownloadJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
             val scope = rememberCoroutineScope()
 
-            val materialScheme = if (activePreset.isLight) {
-                lightColorScheme(
-                    background = activePreset.colors.background,
-                    surface = activePreset.colors.surface,
-                    primary = activePreset.colors.accent,
-                    onPrimary = activePreset.colors.onAccent
-                )
-            } else {
-                darkColorScheme(
-                    background = activePreset.colors.background,
-                    surface = activePreset.colors.surface,
-                    primary = activePreset.colors.accent,
-                    onPrimary = activePreset.colors.onAccent
+            val parsedCustomAccent = remember(customAccentHex) {
+                val clean = customAccentHex.trim()
+                if (clean.isEmpty()) null
+                else runCatching {
+                    Color(android.graphics.Color.parseColor(if (clean.startsWith("#")) clean else "#$clean"))
+                }.getOrNull()
+            }
+            val effectiveColors = remember(activePreset, parsedCustomAccent) {
+                if (parsedCustomAccent == null) activePreset.colors
+                else if (activePreset.isLight) UpdoraColors.light(accent = parsedCustomAccent)
+                else UpdoraColors.obsidian(accent = parsedCustomAccent)
+            }
+            val effectiveShapes = remember(sheetStyle, cornerDp, strokeDp, waveDp) {
+                UpdoraShapes(
+                    bannerCorner = (cornerDp + 2f).dp,
+                    cardCorner = cornerDp.dp,
+                    sectionCorner = (cornerDp - 2f).coerceAtLeast(8f).dp,
+                    progressStrokeWidth = strokeDp.dp,
+                    progressWavelength = waveDp.dp,
+                    sheetStyle = sheetStyle
                 )
             }
 
-            // Automatically check on launch if policy permits.
-            LaunchedEffect(Unit) { updater.checkOnLaunchIfEnabled() }
+            val materialScheme = if (activePreset.isLight) {
+                lightColorScheme(
+                    background = effectiveColors.background,
+                    surface = effectiveColors.surface,
+                    primary = effectiveColors.accent,
+                    onPrimary = effectiveColors.onAccent
+                )
+            } else {
+                darkColorScheme(
+                    background = effectiveColors.background,
+                    surface = effectiveColors.surface,
+                    primary = effectiveColors.accent,
+                    onPrimary = effectiveColors.onAccent
+                )
+            }
+
+            LaunchedEffect(Unit) {
+                onOpenUpdateSheetFromNotification = { showLiveDialog = true }
+                if (!updater.handleIntent(intent) { showLiveDialog = true }) {
+                    updater.checkOnLaunchIfEnabled()
+                }
+            }
 
             MaterialTheme(colorScheme = materialScheme) {
-                UpdoraTheme(colors = activePreset.colors) {
-                    val colors = activePreset.colors
+                UpdoraTheme(colors = effectiveColors, shapes = effectiveShapes) {
+                    val colors = effectiveColors
                     Scaffold(containerColor = colors.background) { innerPadding ->
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(innerPadding)
+                                .verticalScroll(rememberScrollState())
                                 .padding(20.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
@@ -222,6 +303,62 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
 
+                            // Live UI & Style Engine (zero reinstall needed).
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = colors.surface,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .border(1.dp, colors.outline, RoundedCornerShape(20.dp))
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            "Live UI & Style Studio",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colors.onBackground
+                                        )
+                                        TextButton(onClick = { showJsonDialog = true }) {
+                                            Text("Import JSON")
+                                        }
+                                    }
+                                    Text("Presentation Style", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        items(SheetStyle.entries) { sh ->
+                                            FilterChip(
+                                                selected = sheetStyle == sh,
+                                                onClick = { sheetStyle = sh },
+                                                label = { Text(sh.label) },
+                                                colors = FilterChipDefaults.filterChipColors(
+                                                    selectedContainerColor = colors.accentContainer,
+                                                    selectedLabelColor = colors.onAccentContainer
+                                                )
+                                            )
+                                        }
+                                    }
+                                    OutlinedTextField(
+                                        value = customAccentHex,
+                                        onValueChange = { customAccentHex = it },
+                                        label = { Text("Custom Accent Hex (e.g. #00B8B0)") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Text("Corner Radius: ${cornerDp.toInt()}dp", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                                    Slider(value = cornerDp, onValueChange = { cornerDp = it }, valueRange = 6f..32f)
+                                    Text("Progress Stroke: ${strokeDp.toInt()}dp · Wavelength: ${waveDp.toInt()}dp", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                                    Slider(value = strokeDp, onValueChange = { strokeDp = it }, valueRange = 4f..18f)
+                                    Slider(value = waveDp, onValueChange = { waveDp = it }, valueRange = 12f..48f)
+                                }
+                            }
+
                             // Offline interactive demo button so testers see every animation right away.
                             Button(
                                 onClick = {
@@ -255,18 +392,54 @@ class MainActivity : ComponentActivity() {
                                     verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     Text(
-                                        "Live GitHub Check",
+                                        "Check GitHub Releases",
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         color = colors.onBackground
                                     )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedTextField(
+                                            value = repoOwner,
+                                            onValueChange = { repoOwner = it },
+                                            label = { Text("Owner") },
+                                            singleLine = true,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        OutlinedTextField(
+                                            value = repoName,
+                                            onValueChange = { repoName = it },
+                                            label = { Text("Repo") },
+                                            singleLine = true,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    OutlinedTextField(
+                                        value = testCurrentVersion,
+                                        onValueChange = { testCurrentVersion = it },
+                                        label = { Text("Simulated Current Version") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        items(ChangelogMode.entries) { mode ->
+                                            FilterChip(
+                                                selected = selectedChangelogMode == mode,
+                                                onClick = { selectedChangelogMode = mode },
+                                                label = { Text(mode.name) },
+                                                colors = FilterChipDefaults.filterChipColors(
+                                                    selectedContainerColor = colors.accentContainer,
+                                                    selectedLabelColor = colors.onAccentContainer
+                                                )
+                                            )
+                                        }
+                                    }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         ReleaseChannel.entries.forEach { channel ->
                                             FilterChip(
                                                 selected = liveState.channel == channel,
                                                 onClick = {
                                                     selectedChannel = channel
-                                                    updater.syncPreferences()
+                                                    activeController.syncPreferences()
                                                 },
                                                 label = { Text(channel.label) },
                                                 colors = FilterChipDefaults.filterChipColors(
@@ -279,7 +452,13 @@ class MainActivity : ComponentActivity() {
                                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                         OutlinedButton(
                                             onClick = {
-                                                updater.checkForUpdate(autoTriggered = false)
+                                                activeController = buildLiveController(
+                                                    owner = repoOwner,
+                                                    repo = repoName,
+                                                    currentVersion = testCurrentVersion,
+                                                    changelogMode = selectedChangelogMode
+                                                )
+                                                activeController.checkForUpdate(autoTriggered = false)
                                                 showLiveDialog = true
                                             },
                                             shape = CircleShape,
@@ -304,14 +483,55 @@ class MainActivity : ComponentActivity() {
 
                             Spacer(Modifier.weight(1f))
 
-                            // Floating banner preview on the main screen (tap to launch demo dialog).
-                            UpdateAvailableBanner(
-                                state = if (liveState.hasUpdate) liveState else demoState,
-                                onClick = {
-                                    if (liveState.hasUpdate) showLiveDialog = true else showDemoDialog = true
-                                }
-                            )
                         }
+                    }
+
+                    // Top in-app update notification (auto-dismisses after 6s; tap to update).
+                    val notifState = if (liveState.hasUpdate) liveState else demoState
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        UpdateInAppNotification(
+                            visible = showTopNotification && !showLiveDialog && !showDemoDialog,
+                            state = notifState,
+                            onClick = {
+                                showTopNotification = false
+                                if (liveState.hasUpdate) showLiveDialog = true else showDemoDialog = true
+                            },
+                            onDismiss = { showTopNotification = false }
+                        )
+                    }
+
+                    val dockState = when {
+                        liveState.stage == UpdateStage.DOWNLOADING ||
+                            liveState.stage == UpdateStage.INSTALLING ||
+                            liveState.stage == UpdateStage.READY_TO_INSTALL -> if (!showLiveDialog) liveState else null
+                        demoState.stage == UpdateStage.DOWNLOADING ||
+                            demoState.stage == UpdateStage.INSTALLING ||
+                            demoState.stage == UpdateStage.READY_TO_INSTALL -> if (!showDemoDialog) demoState else null
+                        else -> null
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(bottom = 24.dp),
+                        contentAlignment = Alignment.BottomCenter
+                    ) {
+                        UpdateFloatingDock(
+                            state = dockState,
+                            onClick = {
+                                if (dockState === liveState) showLiveDialog = true else showDemoDialog = true
+                            },
+                            onCancelDownload = {
+                                if (dockState === liveState) {
+                                    activeController.cancelDownload()
+                                } else {
+                                    demoDownloadJob?.cancel()
+                                    demoState = buildDemoState(UpdateStage.AVAILABLE)
+                                }
+                            }
+                        )
                     }
 
                     // Offline interactive dialog showcasing every stage smoothly.
@@ -328,7 +548,8 @@ class MainActivity : ComponentActivity() {
                                 )
                             },
                             onDownload = {
-                                scope.launch {
+                                demoDownloadJob?.cancel()
+                                demoDownloadJob = scope.launch {
                                     val total = 12_400_000L
                                     demoState = demoState.copy(
                                         stage = UpdateStage.DOWNLOADING,
@@ -336,7 +557,7 @@ class MainActivity : ComponentActivity() {
                                         totalBytes = total
                                     )
                                     for (step in 1..40) {
-                                        delay(65)
+                                        delay(95)
                                         demoState = demoState.copy(downloadedBytes = (total * step) / 40L)
                                     }
                                     demoState = demoState.copy(stage = UpdateStage.INSTALLING)
@@ -353,25 +574,71 @@ class MainActivity : ComponentActivity() {
                             },
                             onRetry = { demoState = buildDemoState(UpdateStage.AVAILABLE) },
                             onDismissMetered = { demoState = demoState.copy(showMeteredWarning = false) },
+                            onCancelDownload = {
+                                demoDownloadJob?.cancel()
+                                demoState = buildDemoState(UpdateStage.AVAILABLE)
+                            },
+                            onMinimize = { showDemoDialog = false },
                             onDismiss = { showDemoDialog = false }
                         )
                     }
 
-                    // Real network dialog connected to GitHub Releases.
+                    // Real network dialog connected to GitHub Releases or Dev Manifest.
                     if (showLiveDialog) {
                         UpdateSheetDialog(
                             state = liveState,
-                            appName = "Updora",
+                            appName = repoName.ifBlank { "Updora" },
                             expectsUpdate = liveState.hasUpdate,
-                            onDownload = { ignore -> updater.downloadUpdate(ignore) },
-                            onInstall = { updater.installUpdate() },
-                            onRetry = { updater.downloadUpdate(ignoreMeteredCheck = true) },
-                            onRetryCheck = { updater.checkForUpdate(autoTriggered = false) },
-                            onLoadOlder = { updater.loadOlderChangelog() },
-                            onDismissMetered = { updater.dismissMeteredWarning() },
+                            onDownload = { ignore -> activeController.downloadUpdate(ignore) },
+                            onInstall = { activeController.installUpdate() },
+                            onRetry = { activeController.downloadUpdate(ignoreMeteredCheck = true) },
+                            onRetryCheck = { activeController.checkForUpdate(autoTriggered = false) },
+                            onLoadOlder = { activeController.loadOlderChangelog() },
+                            onDismissMetered = { activeController.dismissMeteredWarning() },
+                            onCancelDownload = { activeController.cancelDownload() },
+                            onMinimize = { showLiveDialog = false },
                             onDismiss = {
-                                updater.resetOlderChangelog()
+                                activeController.resetOlderChangelog()
                                 showLiveDialog = false
+                            }
+                        )
+                    }
+
+                    if (showJsonDialog) {
+                        AlertDialog(
+                            onDismissRequest = { showJsonDialog = false },
+                            title = { Text("Import Live UI Spec JSON") },
+                            text = {
+                                OutlinedTextField(
+                                    value = jsonDraft,
+                                    onValueChange = { jsonDraft = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    minLines = 4
+                                )
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    runCatching {
+                                        val spec = UpdoraUiSpec.fromJson(jsonDraft)
+                                        sheetStyle = spec.shapes.sheetStyle
+                                        cornerDp = spec.shapes.cardCorner.value
+                                        strokeDp = spec.shapes.progressStrokeWidth.value
+                                        waveDp = spec.shapes.progressWavelength.value
+                                        val accentInt = android.graphics.Color.argb(
+                                            (spec.colors.accent.alpha * 255).toInt(),
+                                            (spec.colors.accent.red * 255).toInt(),
+                                            (spec.colors.accent.green * 255).toInt(),
+                                            (spec.colors.accent.blue * 255).toInt()
+                                        )
+                                        customAccentHex = String.format("#%06X", 0xFFFFFF and accentInt)
+                                        showJsonDialog = false
+                                    }.onFailure {
+                                        Toast.makeText(this@MainActivity, "Invalid UI JSON: ${it.message}", Toast.LENGTH_SHORT).show()
+                                    }
+                                }) { Text("Apply") }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { showJsonDialog = false }) { Text("Cancel") }
                             }
                         )
                     }

@@ -9,6 +9,13 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.google.gson.JsonParser
+
+/** Selectable presentation container used by [UpdateSheetDialog]. */
+enum class SheetStyle(val label: String) {
+    FULL_DIALOG("Full Screen"),
+    BOTTOM_SHEET("Bottom Sheet")
+}
 
 /**
  * Full color tokens for every Updora surface.
@@ -117,7 +124,8 @@ data class UpdoraShapes(
     val sectionCorner: Dp = 18.dp,
     val progressRingSize: Dp = 220.dp,
     val progressStrokeWidth: Dp = 10.dp,
-    val progressWavelength: Dp = 30.dp
+    val progressWavelength: Dp = 30.dp,
+    val sheetStyle: SheetStyle = SheetStyle.FULL_DIALOG
 )
 
 @Immutable
@@ -125,6 +133,36 @@ data class UpdoraThemeSpec(
     val colors: UpdoraColors,
     val shapes: UpdoraShapes = UpdoraShapes()
 )
+
+/** Parses a live UI JSON spec (`{"dark":true,"accent":"#00B8B0","sheetStyle":"BOTTOM_SHEET","cardCorner":24}`) into [UpdoraThemeSpec]. */
+object UpdoraUiSpec {
+    fun fromJson(rawJson: String): UpdoraThemeSpec {
+        val obj = JsonParser.parseString(rawJson).asJsonObject
+        val isDark = obj.get("dark")?.asBoolean ?: true
+        val accentHex = obj.get("accent")?.asString?.trim()
+        val accentColor = accentHex?.let {
+            runCatching { Color(android.graphics.Color.parseColor(if (it.startsWith("#")) it else "#$it")) }.getOrNull()
+        }
+        val colors = when {
+            isDark && accentColor != null -> UpdoraColors.obsidian(accent = accentColor)
+            isDark -> UpdoraColors.obsidian()
+            accentColor != null -> UpdoraColors.light(accent = accentColor)
+            else -> UpdoraColors.light()
+        }
+        val sStyle = obj.get("sheetStyle")?.asString?.uppercase()?.let { name ->
+            SheetStyle.entries.firstOrNull { it.name == name }
+        } ?: SheetStyle.FULL_DIALOG
+        val shapes = UpdoraShapes(
+            bannerCorner = (obj.get("bannerCorner")?.asFloat ?: 22f).dp,
+            cardCorner = (obj.get("cardCorner")?.asFloat ?: 20f).dp,
+            sectionCorner = (obj.get("sectionCorner")?.asFloat ?: 18f).dp,
+            progressStrokeWidth = (obj.get("strokeWidth")?.asFloat ?: 10f).dp,
+            progressWavelength = (obj.get("wavelength")?.asFloat ?: 30f).dp,
+            sheetStyle = sStyle
+        )
+        return UpdoraThemeSpec(colors = colors, shapes = shapes)
+    }
+}
 
 val LocalUpdoraTheme = compositionLocalOf {
     UpdoraThemeSpec(colors = UpdoraColors.obsidian())

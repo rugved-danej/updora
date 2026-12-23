@@ -35,10 +35,13 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -78,6 +82,7 @@ import dev.rugved.updora.core.ChangelogSection
 import dev.rugved.updora.core.UpdateStrings
 import dev.rugved.updora.core.VersionComparator
 import kotlinx.coroutines.flow.filter
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -198,6 +203,8 @@ internal fun ChangelogUpdateSummary(
     entries: List<ChangelogEntry>,
     colors: UpdoraColors,
     shapes: UpdoraShapes,
+    selectedFilter: SectionKind? = null,
+    onToggleFilter: ((SectionKind) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val counts = remember(entries) {
@@ -206,8 +213,14 @@ internal fun ChangelogUpdateSummary(
             val kind = classifySection(section.category)
             grouped[kind] = (grouped[kind] ?: 0) + section.items.size
         }
-        listOf(SectionKind.FEATURES, SectionKind.FIXES, SectionKind.PERFORMANCE, SectionKind.IMPROVEMENTS)
-            .mapNotNull { kind -> grouped[kind]?.takeIf { it > 0 }?.let { kind to it } }
+        listOf(
+            SectionKind.FEATURES,
+            SectionKind.FIXES,
+            SectionKind.SECURITY,
+            SectionKind.BREAKING,
+            SectionKind.PERFORMANCE,
+            SectionKind.IMPROVEMENTS
+        ).mapNotNull { kind -> grouped[kind]?.takeIf { it > 0 }?.let { kind to it } }
     }
 
     Surface(
@@ -255,10 +268,27 @@ internal fun ChangelogUpdateSummary(
                 ) {
                     counts.forEach { (kind, count) ->
                         val style = kind.style()
+                        val isSelected = selectedFilter == kind
+                        val isDimmed = selectedFilter != null && !isSelected
                         Row(
                             modifier = Modifier
+                                .alpha(if (isDimmed) 0.45f else 1f)
                                 .clip(CircleShape)
                                 .background(style.tone.container(colors))
+                                .then(
+                                    if (isSelected) {
+                                        Modifier.border(1.5.dp, style.tone.content(colors), CircleShape)
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                                .then(
+                                    if (onToggleFilter != null) {
+                                        Modifier.clickable { onToggleFilter(kind) }
+                                    } else {
+                                        Modifier
+                                    }
+                                )
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -275,6 +305,31 @@ internal fun ChangelogUpdateSummary(
                                 color = style.tone.content(colors),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    if (selectedFilter != null && onToggleFilter != null) {
+                        Row(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(colors.surfaceElevated)
+                                .border(1.dp, colors.outline, CircleShape)
+                                .clickable { onToggleFilter(selectedFilter) }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Clear filter",
+                                tint = colors.onSurfaceVariant,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "Clear",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.onSurfaceVariant,
+                                maxLines = 1
                             )
                         }
                     }
@@ -296,10 +351,25 @@ internal fun ChangelogTimelineList(
     versionComparator: VersionComparator,
     colors: UpdoraColors,
     shapes: UpdoraShapes,
+    filterKind: SectionKind? = null,
     header: (@Composable () -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier
 ) {
+    val visibleEntries = remember(entries, filterKind) {
+        if (filterKind == null) entries
+        else entries.mapNotNull { entry ->
+            val matching = entry.sections.filter { classifySection(it.category) == filterKind }
+            if (matching.isEmpty()) null else entry.copy(sections = matching)
+        }
+    }
+    val visibleOlder = remember(olderEntries, filterKind) {
+        if (olderEntries == null || filterKind == null) olderEntries
+        else olderEntries.mapNotNull { entry ->
+            val matching = entry.sections.filter { classifySection(it.category) == filterKind }
+            if (matching.isEmpty()) null else entry.copy(sections = matching)
+        }
+    }
     val listState = rememberLazyListState()
     val expansion = remember { ChangelogExpansion() }
     val currentLoadOlder by rememberUpdatedState(onLoadOlder)
@@ -328,13 +398,13 @@ internal fun ChangelogTimelineList(
         }
 
         releaseItems(
-            entries = entries,
+            entries = visibleEntries,
             keyPrefix = "changelog",
             expansion = expansion,
             normalizedInstalled = normalizedInstalled,
             comparator = versionComparator,
             startsTimeline = true,
-            continuesBelow = olderEntries?.isEmpty() != true,
+            continuesBelow = visibleOlder?.isEmpty() != true,
             strings = strings,
             colors = colors,
             shapes = shapes
@@ -363,7 +433,7 @@ internal fun ChangelogTimelineList(
                     }
                 }
             }
-            olderEntries == null || olderLoading -> item("changelog_older_loading") {
+            visibleOlder == null || olderLoading -> item("changelog_older_loading") {
                 TimelineRow(badge = null, isFirst = false, isLast = true, colors = colors) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         ShimmerText(0.4f, 18.dp, colors)
@@ -371,7 +441,7 @@ internal fun ChangelogTimelineList(
                     }
                 }
             }
-            olderEntries.isEmpty() -> item("changelog_older_empty") {
+            visibleOlder.isEmpty() -> item("changelog_older_empty") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -396,7 +466,7 @@ internal fun ChangelogTimelineList(
                     }
                 }
                 releaseItems(
-                    entries = olderEntries,
+                    entries = visibleOlder,
                     keyPrefix = "older",
                     expansion = expansion,
                     normalizedInstalled = normalizedInstalled,
@@ -735,7 +805,7 @@ private class ChangelogExpansion {
     }
 }
 
-private enum class SectionKind { FEATURES, FIXES, IMPROVEMENTS, PERFORMANCE, OTHER }
+internal enum class SectionKind { FEATURES, FIXES, IMPROVEMENTS, PERFORMANCE, SECURITY, BREAKING, OTHER }
 
 private data class SectionStyle(
     val title: String,
@@ -750,6 +820,8 @@ private data class SectionStyle(
 private fun classifySection(title: String): SectionKind {
     val low = title.lowercase()
     return when {
+        "break" in low || "remov" in low || "deprecat" in low -> SectionKind.BREAKING
+        "secur" in low || "cve" in low || "vuln" in low || "privac" in low -> SectionKind.SECURITY
         "feat" in low || "new" in low || "added" in low -> SectionKind.FEATURES
         "fix" in low || "bug" in low -> SectionKind.FIXES
         "perf" in low || "speed" in low -> SectionKind.PERFORMANCE
@@ -764,6 +836,8 @@ private fun SectionKind.style(customTitle: String? = null): SectionStyle = when 
     SectionKind.FIXES -> SectionStyle("Bug Fixes", Icons.Rounded.BugReport, UpdoraTone.Warning, "fix", "fixes")
     SectionKind.IMPROVEMENTS -> SectionStyle("Improvements", Icons.Rounded.Tune, UpdoraTone.Success, "improvement", "improvements")
     SectionKind.PERFORMANCE -> SectionStyle("Performance", Icons.Rounded.Speed, UpdoraTone.Success, "boost", "boosts")
+    SectionKind.SECURITY -> SectionStyle("Security", Icons.Rounded.Shield, UpdoraTone.Accent, "patch", "patches")
+    SectionKind.BREAKING -> SectionStyle("Breaking", Icons.Rounded.Warning, UpdoraTone.Error, "breaking change", "breaking changes")
     SectionKind.OTHER -> SectionStyle(customTitle ?: "Other", Icons.AutoMirrored.Rounded.Notes, UpdoraTone.Neutral, "change", "changes")
 }
 
@@ -782,11 +856,37 @@ private fun releaseSummaryText(date: String?, sections: List<ChangelogSection>):
 }
 
 private fun formatReleaseDate(raw: String, locale: Locale): String {
-    val day = runCatching { LocalDate.parse(raw.take(10)) }.getOrNull() ?: return raw
-    val age = ChronoUnit.DAYS.between(day, LocalDate.now())
-    if (age in 0..6) {
-        val millis = day.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        return DateUtils.getRelativeTimeSpanString(millis, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS).toString()
+    val zone = ZoneId.systemDefault()
+    val instant = runCatching { Instant.parse(raw.trim()) }.getOrNull()
+    val day = instant?.atZone(zone)?.toLocalDate()
+        ?: runCatching { LocalDate.parse(raw.take(10)) }.getOrNull()
+        ?: return raw
+
+    val formattedDate = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(day)
+    if (instant != null) {
+        val elapsedMillis = System.currentTimeMillis() - instant.toEpochMilli()
+        if (elapsedMillis in 0L until 86_400_000L) {
+            val mins = elapsedMillis / 60_000L
+            val hours = elapsedMillis / 3_600_000L
+            val relative = when {
+                mins < 1L -> "Just now"
+                mins < 60L -> "${mins}m ago"
+                else -> "${hours}h ago"
+            }
+            return "$relative · $formattedDate"
+        }
     }
-    return DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(day)
+
+    val ageDays = ChronoUnit.DAYS.between(day, LocalDate.now(zone))
+    val relative = when {
+        ageDays == 0L -> "Today"
+        ageDays == 1L -> "Yesterday"
+        ageDays in 2L..6L -> "$ageDays days ago"
+        ageDays in 7L..29L -> {
+            val weeks = ageDays / 7L
+            if (weeks == 1L) "1 week ago" else "$weeks weeks ago"
+        }
+        else -> null
+    }
+    return if (relative != null) "$relative · $formattedDate" else formattedDate
 }

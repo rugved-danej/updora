@@ -40,18 +40,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.HourglassEmpty
-import androidx.compose.material.icons.rounded.InstallMobile
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -164,7 +152,7 @@ fun UpdateAvailableBanner(
                     )
                 } else {
                     Icon(
-                        Icons.Rounded.SystemUpdate,
+                        UpdoraIcons.SystemUpdate,
                         contentDescription = null,
                         tint = colors.onAccentContainer,
                         modifier = Modifier.size(22.dp)
@@ -194,14 +182,14 @@ fun UpdateAvailableBanner(
                     color = colors.onSurfaceVariant
                 )
             }
-            Icon(Icons.Rounded.Download, contentDescription = null, tint = colors.accent)
+            Icon(UpdoraIcons.Download, contentDescription = null, tint = colors.accent)
             if (onDismiss != null) {
                 IconButton(
                     onClick = onDismiss,
                     modifier = Modifier.size(32.dp)
                 ) {
                     Icon(
-                        Icons.Rounded.Close,
+                        UpdoraIcons.Close,
                         contentDescription = strings.closeAction,
                         tint = colors.onSurfaceVariant,
                         modifier = Modifier.size(18.dp)
@@ -271,7 +259,7 @@ fun UpdateInAppNotification(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            Icons.Rounded.SystemUpdate,
+                            UpdoraIcons.SystemUpdate,
                             contentDescription = null,
                             tint = colors.onAccentContainer,
                             modifier = Modifier.size(20.dp)
@@ -299,7 +287,7 @@ fun UpdateInAppNotification(
                         modifier = Modifier.size(32.dp)
                     ) {
                         Icon(
-                            Icons.Rounded.Close,
+                            UpdoraIcons.Close,
                             contentDescription = strings.closeAction,
                             tint = colors.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
@@ -386,7 +374,7 @@ fun UpdateFloatingDock(
                             )
                         } else {
                             Icon(
-                                Icons.Rounded.InstallMobile,
+                                UpdoraIcons.InstallMobile,
                                 contentDescription = null,
                                 tint = colors.onAccentContainer,
                                 modifier = Modifier.size(16.dp)
@@ -408,7 +396,7 @@ fun UpdateFloatingDock(
                             modifier = Modifier.size(30.dp)
                         ) {
                             Icon(
-                                Icons.Rounded.Close,
+                                UpdoraIcons.Close,
                                 contentDescription = strings.cancelAction,
                                 tint = colors.onSurfaceVariant,
                                 modifier = Modifier.size(16.dp)
@@ -752,7 +740,7 @@ fun UpdateSheetContent(
                                         )
                                     } else {
                                         Icon(
-                                            Icons.Rounded.SystemUpdate,
+                                            UpdoraIcons.SystemUpdate,
                                             contentDescription = null,
                                             tint = colors.onAccentContainer,
                                             modifier = Modifier.size(24.dp)
@@ -784,7 +772,7 @@ fun UpdateSheetContent(
                                     closeIcon()
                                 } else {
                                     Icon(
-                                        imageVector = if (isActiveUpdate) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.Close,
+                                        imageVector = if (isActiveUpdate) UpdoraIcons.KeyboardArrowDown else UpdoraIcons.Close,
                                         contentDescription = if (isActiveUpdate) strings.minimizeAction else strings.closeAction,
                                         tint = colors.onSurfaceVariant
                                     )
@@ -836,7 +824,7 @@ fun UpdateSheetContent(
                                 contentAlignment = Alignment.Center
                             ) {
                                 UpdoraNotice(
-                                    icon = Icons.Rounded.ErrorOutline,
+                                    icon = UpdoraIcons.ErrorOutline,
                                     text = state.changelogError ?: state.errorMessage ?: strings.unableToLoadDetailsMessage,
                                     colors = colors,
                                     tone = UpdoraTone.Error
@@ -877,7 +865,7 @@ fun UpdateSheetContent(
                                         isUpdateUnavailable -> {
                                             {
                                                 UpdoraNotice(
-                                                    icon = Icons.Rounded.HourglassEmpty,
+                                                    icon = UpdoraIcons.HourglassEmpty,
                                                     text = strings.notReadyMessage,
                                                     colors = colors,
                                                     tone = UpdoraTone.Warning
@@ -922,7 +910,7 @@ fun UpdateSheetContent(
                                 contentAlignment = Alignment.Center
                             ) {
                                 UpdoraNotice(
-                                    icon = Icons.Rounded.ErrorOutline,
+                                    icon = UpdoraIcons.ErrorOutline,
                                     text = state.errorMessage ?: strings.installFailedFallbackMessage,
                                     colors = colors,
                                     tone = UpdoraTone.Error
@@ -995,7 +983,7 @@ fun UpdateSheetContent(
                                         border = BorderStroke(1.dp, colors.outline),
                                         colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onBackground)
                                     ) {
-                                        Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, modifier = Modifier.size(16.dp))
+                                        Icon(UpdoraIcons.OpenInNew, null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(6.dp))
                                         Text(strings.releasePageAction)
                                     }
@@ -1014,7 +1002,7 @@ fun UpdateSheetContent(
                                         border = BorderStroke(1.dp, colors.outline),
                                         colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onBackground)
                                     ) {
-                                        Icon(Icons.Rounded.KeyboardArrowDown, null, modifier = Modifier.size(18.dp))
+                                        Icon(UpdoraIcons.KeyboardArrowDown, null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(6.dp))
                                         Text(strings.minimizeAction, fontWeight = FontWeight.SemiBold)
                                     }
@@ -1026,7 +1014,7 @@ fun UpdateSheetContent(
                                             border = BorderStroke(1.dp, colors.error.copy(alpha = 0.5f)),
                                             colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error)
                                         ) {
-                                            Icon(Icons.Rounded.Close, null, modifier = Modifier.size(18.dp))
+                                            Icon(UpdoraIcons.Close, null, modifier = Modifier.size(18.dp))
                                             Spacer(Modifier.width(6.dp))
                                             Text(strings.cancelAction, fontWeight = FontWeight.SemiBold)
                                         }
@@ -1042,7 +1030,7 @@ fun UpdateSheetContent(
                                         contentColor = colors.onAccent
                                     )
                                 ) {
-                                    Icon(Icons.Rounded.InstallMobile, null, modifier = Modifier.size(18.dp))
+                                    Icon(UpdoraIcons.InstallMobile, null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
                                     Text(strings.installAction, fontWeight = FontWeight.SemiBold)
                                 }
@@ -1062,7 +1050,7 @@ fun UpdateSheetContent(
                                         if (refreshIcon != null) {
                                             refreshIcon()
                                         } else {
-                                            Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(18.dp))
+                                            Icon(UpdoraIcons.Refresh, null, modifier = Modifier.size(18.dp))
                                         }
                                         Spacer(Modifier.width(8.dp))
                                         Text(strings.retryAction, fontWeight = FontWeight.SemiBold)
@@ -1096,7 +1084,7 @@ fun UpdateSheetContent(
                                             contentColor = colors.onAccent
                                         )
                                     ) {
-                                        Icon(Icons.Rounded.Download, null, modifier = Modifier.size(18.dp))
+                                        Icon(UpdoraIcons.Download, null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
                                         Text(ctaLabel, fontWeight = FontWeight.SemiBold)
                                     }
@@ -1111,7 +1099,7 @@ fun UpdateSheetContent(
                                             if (refreshIcon != null) {
                                                 refreshIcon()
                                             } else {
-                                                Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(18.dp))
+                                                Icon(UpdoraIcons.Refresh, null, modifier = Modifier.size(18.dp))
                                             }
                                             Spacer(Modifier.width(8.dp))
                                             Text(strings.retryAction, fontWeight = FontWeight.SemiBold)
@@ -1171,7 +1159,7 @@ private fun CompactStatusBody(
                     errorIcon()
                 } else {
                     Icon(
-                        Icons.Rounded.ErrorOutline,
+                        UpdoraIcons.ErrorOutline,
                         contentDescription = null,
                         tint = colors.onErrorContainer,
                         modifier = Modifier.size(34.dp)
@@ -1181,7 +1169,7 @@ private fun CompactStatusBody(
                     successIcon()
                 } else {
                     Icon(
-                        Icons.Rounded.CheckCircle,
+                        UpdoraIcons.CheckCircle,
                         contentDescription = null,
                         tint = colors.accent,
                         modifier = Modifier.size(36.dp)
@@ -1254,7 +1242,7 @@ private fun CompactStatusActions(
                 if (historyIcon != null) {
                     historyIcon()
                 } else {
-                    Icon(Icons.Rounded.History, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(UpdoraIcons.History, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
                 Spacer(Modifier.width(6.dp))
                 Text(strings.historyAction, fontWeight = FontWeight.SemiBold)
@@ -1277,7 +1265,7 @@ private fun CompactStatusActions(
                 if (refreshIcon != null) {
                     refreshIcon()
                 } else {
-                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(UpdoraIcons.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
                 Spacer(Modifier.width(6.dp))
             }

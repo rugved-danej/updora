@@ -29,18 +29,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.automirrored.rounded.Notes
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -242,7 +230,7 @@ internal fun ChangelogUpdateSummary(
                 if (fromVersion.isNotBlank()) {
                     UpdoraStatusBadge(text = withVersionPrefix(fromVersion), colors = colors)
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        imageVector = UpdoraIcons.ArrowForward,
                         contentDescription = null,
                         tint = colors.onSurfaceVariant,
                         modifier = Modifier.size(18.dp)
@@ -318,7 +306,7 @@ internal fun ChangelogUpdateSummary(
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Close,
+                                imageVector = UpdoraIcons.Close,
                                 contentDescription = "Clear filter",
                                 tint = colors.onSurfaceVariant,
                                 modifier = Modifier.size(14.dp)
@@ -425,7 +413,7 @@ internal fun ChangelogTimelineList(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Icon(Icons.Rounded.Refresh, null, tint = colors.accent, modifier = Modifier.size(18.dp))
+                            Icon(UpdoraIcons.Refresh, null, tint = colors.accent, modifier = Modifier.size(18.dp))
                             Text(strings.retryAction, style = MaterialTheme.typography.labelLarge, color = colors.accent)
                         }
                     }
@@ -447,7 +435,7 @@ internal fun ChangelogTimelineList(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Rounded.History, null, tint = colors.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                    Icon(UpdoraIcons.History, null, tint = colors.onSurfaceVariant, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(strings.noOlderReleases, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
@@ -830,13 +818,13 @@ private fun classifySection(title: String): SectionKind {
 
 @Composable
 private fun SectionKind.style(customTitle: String? = null): SectionStyle = when (this) {
-    SectionKind.FEATURES -> SectionStyle("New", Icons.Rounded.AutoAwesome, UpdoraTone.Accent, "feature", "features")
-    SectionKind.FIXES -> SectionStyle("Bug Fixes", Icons.Rounded.BugReport, UpdoraTone.Warning, "fix", "fixes")
-    SectionKind.IMPROVEMENTS -> SectionStyle("Improvements", Icons.Rounded.Tune, UpdoraTone.Success, "improvement", "improvements")
-    SectionKind.PERFORMANCE -> SectionStyle("Performance", Icons.Rounded.Speed, UpdoraTone.Success, "boost", "boosts")
-    SectionKind.SECURITY -> SectionStyle("Security", Icons.Rounded.Shield, UpdoraTone.Accent, "patch", "patches")
-    SectionKind.BREAKING -> SectionStyle("Breaking", Icons.Rounded.Warning, UpdoraTone.Error, "breaking change", "breaking changes")
-    SectionKind.OTHER -> SectionStyle(customTitle ?: "Other", Icons.AutoMirrored.Rounded.Notes, UpdoraTone.Neutral, "change", "changes")
+    SectionKind.FEATURES -> SectionStyle("New", UpdoraIcons.AutoAwesome, UpdoraTone.Accent, "feature", "features")
+    SectionKind.FIXES -> SectionStyle("Bug Fixes", UpdoraIcons.BugReport, UpdoraTone.Warning, "fix", "fixes")
+    SectionKind.IMPROVEMENTS -> SectionStyle("Improvements", UpdoraIcons.Tune, UpdoraTone.Success, "improvement", "improvements")
+    SectionKind.PERFORMANCE -> SectionStyle("Performance", UpdoraIcons.Speed, UpdoraTone.Success, "boost", "boosts")
+    SectionKind.SECURITY -> SectionStyle("Security", UpdoraIcons.Shield, UpdoraTone.Accent, "patch", "patches")
+    SectionKind.BREAKING -> SectionStyle("Breaking", UpdoraIcons.Warning, UpdoraTone.Error, "breaking change", "breaking changes")
+    SectionKind.OTHER -> SectionStyle(customTitle ?: "Other", UpdoraIcons.Notes, UpdoraTone.Neutral, "change", "changes")
 }
 
 @Composable

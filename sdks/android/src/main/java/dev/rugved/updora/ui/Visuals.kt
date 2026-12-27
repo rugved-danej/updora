@@ -21,10 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -134,7 +130,7 @@ internal fun PulsingLogoWithCaption(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            Icons.Rounded.SystemUpdate,
+                            UpdoraIcons.SystemUpdate,
                             contentDescription = caption,
                             tint = colors.onAccentContainer,
                             modifier = Modifier.size(size * 0.48f)
@@ -192,7 +188,7 @@ internal fun UpdateCompletedContent(
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    imageVector = Icons.Rounded.CheckCircle,
+                    imageVector = UpdoraIcons.CheckCircle,
                     contentDescription = title,
                     tint = colors.onSuccessContainer,
                     modifier = Modifier.size(44.dp)
@@ -287,7 +283,7 @@ internal fun ExpandChevron(
         label = "chevronRotation"
     )
     Icon(
-        imageVector = Icons.Rounded.ExpandMore,
+        imageVector = UpdoraIcons.ExpandMore,
         contentDescription = null,
         tint = tint,
         modifier = modifier.rotate(rotation)

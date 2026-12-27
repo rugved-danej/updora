@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.2.1] (2026-12-27)
+
+- fix(android): replace `material-icons-extended` dependency with built-in `UpdoraIcons` vectors so standalone AAR consumers (without `material-icons-extended` on their classpath) never hit `NoClassDefFoundError` when expanding changelog or status views
+
 ## [1.2.0] (2026-12-27)
 
 - feat(android): add native compact status mode (`compactStatusWhenUpToDate`) with `History`, `Check Again`, `Retry`, and not-configured states inside `UpdateSheetDialog` / `UpdateSheetContent`

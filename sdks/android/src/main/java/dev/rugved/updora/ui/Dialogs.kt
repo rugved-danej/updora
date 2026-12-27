@@ -18,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,9 +42,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.HourglassEmpty
 import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -52,6 +55,7 @@ import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -76,20 +80,34 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import kotlin.math.roundToInt
 import dev.rugved.updora.core.AutoUpdatePolicy
 import dev.rugved.updora.core.SemVerComparator
 import dev.rugved.updora.core.UpdateStage
 import dev.rugved.updora.core.UpdateState
 import dev.rugved.updora.core.UpdateStrings
 import dev.rugved.updora.core.VersionComparator
+import kotlin.math.roundToInt
+
+/** Fine-grained behavioral and layout options for [UpdateSheetDialog] and [UpdateSheetContent]. */
+data class UpdateSheetOptions(
+    /** When true, shows a compact status card (Checking / Up to Date / Failed / Not Configured) instead of the changelog timeline until the user opens History. */
+    val compactStatusWhenUpToDate: Boolean = false,
+    val showHistoryButton: Boolean = true,
+    val showReleaseLink: Boolean = true,
+    val dismissOnClickOutside: Boolean = true,
+    val dismissOnBackPress: Boolean = true,
+    val maxSheetHeight: Dp = 640.dp
+)
 
 private enum class UpdateDialogBody {
+    CompactStatus,
     DetailsLoading,
     DetailsFailed,
     Details,
@@ -163,14 +181,14 @@ fun UpdateAvailableBanner(
                 Text(
                     when (state.stage) {
                         UpdateStage.DOWNLOADING -> if (state.totalBytes > 0L) {
-                            "Downloading ${(state.downloadProgress * 100).toInt()}% · ${formatBytes(state.downloadedBytes)}"
+                            "${strings.downloadingPrefix} ${(state.downloadProgress * 100).toInt()}% · ${formatBytes(state.downloadedBytes)}"
                         } else {
-                            "Downloading ${formatBytes(state.downloadedBytes)}"
+                            "${strings.downloadingPrefix} ${formatBytes(state.downloadedBytes)}"
                         }
                         UpdateStage.READY_TO_INSTALL -> strings.readyToInstallTitle
                         UpdateStage.INSTALLING -> strings.installingTitle
                         UpdateStage.INSTALLED -> strings.updateCompletedTitle
-                        else -> if (release.prerelease) "Pre-release · Tap to review notes" else "Tap to review & install"
+                        else -> if (release.prerelease) strings.prereleaseReviewHint else strings.tapToReviewInstallHint
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant
@@ -269,7 +287,7 @@ fun UpdateInAppNotification(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = if (release.prerelease) "Pre-release · Tap to update" else "Tap to review & update",
+                            text = if (release.prerelease) strings.prereleaseUpdateHint else strings.tapToUpdateHint,
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.onSurfaceVariant,
                             maxLines = 1,
@@ -303,6 +321,7 @@ fun UpdateFloatingDock(
     onClick: () -> Unit,
     onCancelDownload: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    strings: UpdateStrings = UpdateStrings(),
     colors: UpdoraColors = LocalUpdoraTheme.current.colors
 ) {
     val isDownloading = state?.stage == UpdateStage.DOWNLOADING
@@ -317,15 +336,16 @@ fun UpdateFloatingDock(
         modifier = modifier
     ) {
         if (state != null) {
-            val versionTag = state.availableRelease?.version?.let { "v${it.removePrefix("v")}" } ?: "Update"
+            val versionTag = state.availableRelease?.version?.let { "v${it.removePrefix("v")}" }
+                ?: strings.updatesHeaderTitle
             val label = when (state.stage) {
                 UpdateStage.DOWNLOADING -> if (state.totalBytes > 0L) {
-                    "Downloading $versionTag · ${(state.downloadProgress * 100).toInt()}%"
+                    "${strings.downloadingPrefix} $versionTag · ${(state.downloadProgress * 100).toInt()}%"
                 } else {
-                    "Downloading $versionTag · ${formatBytes(state.downloadedBytes)}"
+                    "${strings.downloadingPrefix} $versionTag · ${formatBytes(state.downloadedBytes)}"
                 }
-                UpdateStage.READY_TO_INSTALL -> "$versionTag ready to install"
-                UpdateStage.INSTALLING -> "Installing $versionTag..."
+                UpdateStage.READY_TO_INSTALL -> "$versionTag ${strings.readyToInstallSuffix}"
+                UpdateStage.INSTALLING -> "${strings.installingPrefix} $versionTag..."
                 else -> versionTag
             }
 
@@ -389,7 +409,7 @@ fun UpdateFloatingDock(
                         ) {
                             Icon(
                                 Icons.Rounded.Close,
-                                contentDescription = "Cancel",
+                                contentDescription = strings.cancelAction,
                                 tint = colors.onSurfaceVariant,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -402,9 +422,9 @@ fun UpdateFloatingDock(
 }
 
 /**
- * Full-screen in-app update dialog using the minimal monochrome obsidian theme by default.
- * Automatically switches between changelog timeline, wavy circular progress ring, pulsing logo
- * install view, error notice, and bouncy completion state.
+ * Full-screen or bottom-sheet in-app update dialog.
+ * Supports full theming, localization, optional compact status mode (`Up to date` / `Checking` /
+ * `Failed` / `Not configured`), and optional custom composable slots & icon overrides.
  */
 @Composable
 fun UpdateSheetDialog(
@@ -425,6 +445,18 @@ fun UpdateSheetDialog(
     expectsUpdate: Boolean = false,
     onRetryCheck: (() -> Unit)? = null,
     onLoadOlder: (() -> Unit)? = null,
+    onOpenHistory: (() -> Unit)? = null,
+    showFullChangelog: Boolean = false,
+    options: UpdateSheetOptions = UpdateSheetOptions(),
+    headerSlot: (@Composable () -> Unit)? = null,
+    statusContentSlot: (@Composable (UpdateState) -> Unit)? = null,
+    bodySlot: (@Composable (UpdateState) -> Unit)? = null,
+    footerSlot: (@Composable (UpdateState) -> Unit)? = null,
+    successIcon: (@Composable () -> Unit)? = null,
+    errorIcon: (@Composable () -> Unit)? = null,
+    historyIcon: (@Composable () -> Unit)? = null,
+    refreshIcon: (@Composable () -> Unit)? = null,
+    closeIcon: (@Composable () -> Unit)? = null,
     versionComparator: VersionComparator = SemVerComparator
 ) {
     val activeColors = if (accentColor != null) {
@@ -443,7 +475,9 @@ fun UpdateSheetDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
+            decorFitsSystemWindows = false,
+            dismissOnBackPress = options.dismissOnBackPress,
+            dismissOnClickOutside = options.dismissOnClickOutside
         )
     ) {
         UpdateSheetContent(
@@ -460,6 +494,18 @@ fun UpdateSheetDialog(
             onRetry = onRetry,
             onRetryCheck = onRetryCheck,
             onLoadOlder = onLoadOlder,
+            onOpenHistory = onOpenHistory,
+            showFullChangelog = showFullChangelog,
+            options = options,
+            headerSlot = headerSlot,
+            statusContentSlot = statusContentSlot,
+            bodySlot = bodySlot,
+            footerSlot = footerSlot,
+            successIcon = successIcon,
+            errorIcon = errorIcon,
+            historyIcon = historyIcon,
+            refreshIcon = refreshIcon,
+            closeIcon = closeIcon,
             onCancelDownload = onCancelDownload,
             onMinimize = onMinimize,
             onDismiss = onDismiss
@@ -514,6 +560,18 @@ fun UpdateSheetContent(
     onRetry: () -> Unit = {},
     onRetryCheck: (() -> Unit)? = null,
     onLoadOlder: (() -> Unit)? = null,
+    onOpenHistory: (() -> Unit)? = null,
+    showFullChangelog: Boolean = false,
+    options: UpdateSheetOptions = UpdateSheetOptions(),
+    headerSlot: (@Composable () -> Unit)? = null,
+    statusContentSlot: (@Composable (UpdateState) -> Unit)? = null,
+    bodySlot: (@Composable (UpdateState) -> Unit)? = null,
+    footerSlot: (@Composable (UpdateState) -> Unit)? = null,
+    successIcon: (@Composable () -> Unit)? = null,
+    errorIcon: (@Composable () -> Unit)? = null,
+    historyIcon: (@Composable () -> Unit)? = null,
+    refreshIcon: (@Composable () -> Unit)? = null,
+    closeIcon: (@Composable () -> Unit)? = null,
     onCancelDownload: (() -> Unit)? = null,
     onMinimize: (() -> Unit)? = null,
     onDismiss: () -> Unit = {}
@@ -523,11 +581,25 @@ fun UpdateSheetContent(
     val hasUpdate = release != null
     val isUpdateUnavailable = expectsUpdate && !hasUpdate && !state.isChecking
 
-    val body = when (state.stage) {
-        UpdateStage.DOWNLOADING -> UpdateDialogBody.Downloading
-        UpdateStage.INSTALLING -> UpdateDialogBody.Installing
-        UpdateStage.INSTALLED -> UpdateDialogBody.Success
-        UpdateStage.FAILED -> if (hasUpdate) UpdateDialogBody.Failed else UpdateDialogBody.DetailsFailed
+    var internalHistoryOpen by remember(showFullChangelog) { mutableStateOf(showFullChangelog) }
+    val activeHistoryOpen = showFullChangelog || internalHistoryOpen
+    val useCompactStatus = options.compactStatusWhenUpToDate &&
+        !activeHistoryOpen &&
+        !hasUpdate &&
+        !expectsUpdate &&
+        state.stage !in setOf(
+            UpdateStage.DOWNLOADING,
+            UpdateStage.READY_TO_INSTALL,
+            UpdateStage.INSTALLING,
+            UpdateStage.INSTALLED
+        )
+
+    val body = when {
+        useCompactStatus -> UpdateDialogBody.CompactStatus
+        state.stage == UpdateStage.DOWNLOADING -> UpdateDialogBody.Downloading
+        state.stage == UpdateStage.INSTALLING -> UpdateDialogBody.Installing
+        state.stage == UpdateStage.INSTALLED -> UpdateDialogBody.Success
+        state.stage == UpdateStage.FAILED -> if (hasUpdate) UpdateDialogBody.Failed else UpdateDialogBody.DetailsFailed
         else -> when {
             state.isChecking || state.changelogLoading -> UpdateDialogBody.DetailsLoading
             state.changelogError != null && state.changelogEntries.isEmpty() -> UpdateDialogBody.DetailsFailed
@@ -535,13 +607,15 @@ fun UpdateSheetContent(
         }
     }
 
-    val headerTitle = when (state.stage) {
-        UpdateStage.DOWNLOADING -> strings.downloadingTitle
-        UpdateStage.READY_TO_INSTALL -> strings.readyToInstallTitle
-        UpdateStage.INSTALLING -> strings.installingTitle
-        UpdateStage.FAILED -> strings.installFailedTitle
-        UpdateStage.INSTALLED -> strings.updateCompletedTitle
-        else -> if (!hasUpdate && !expectsUpdate) strings.changelogTitle else strings.updateAvailableTitle
+    val headerTitle = when {
+        useCompactStatus -> strings.updatesHeaderTitle
+        state.stage == UpdateStage.DOWNLOADING -> strings.downloadingTitle
+        state.stage == UpdateStage.READY_TO_INSTALL -> strings.readyToInstallTitle
+        state.stage == UpdateStage.INSTALLING -> strings.installingTitle
+        state.stage == UpdateStage.FAILED -> strings.installFailedTitle
+        state.stage == UpdateStage.INSTALLED -> strings.updateCompletedTitle
+        !hasUpdate && !expectsUpdate -> strings.changelogTitle
+        else -> strings.updateAvailableTitle
     }
     val displayVersion = release?.version ?: state.currentVersion
     val subtitle = buildList {
@@ -553,7 +627,10 @@ fun UpdateSheetContent(
     val isBottomSheet = shapes.sheetStyle == SheetStyle.BOTTOM_SHEET
     val containerShape = when (shapes.sheetStyle) {
         SheetStyle.FULL_DIALOG -> RoundedCornerShape(0.dp)
-        SheetStyle.BOTTOM_SHEET -> RoundedCornerShape(topStart = shapes.cardCorner + 8.dp, topEnd = shapes.cardCorner + 8.dp)
+        SheetStyle.BOTTOM_SHEET -> RoundedCornerShape(
+            topStart = shapes.cardCorner + 6.dp,
+            topEnd = shapes.cardCorner + 6.dp
+        )
     }
     var dragOffsetPx by remember { mutableFloatStateOf(0f) }
     val animatedDragOffset by animateFloatAsState(
@@ -566,8 +643,22 @@ fun UpdateSheetContent(
         state.stage == UpdateStage.INSTALLING ||
         state.stage == UpdateStage.READY_TO_INSTALL
 
+    val backdropModifier = if (isBottomSheet && options.dismissOnClickOutside) {
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.52f))
+            .clickable(
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() }
+            ) {
+                if (isActiveUpdate && onMinimize != null) onMinimize() else onDismiss()
+            }
+    } else {
+        Modifier.fillMaxSize()
+    }
+
     Box(
-        modifier = Modifier.fillMaxSize(),
+        modifier = backdropModifier,
         contentAlignment = when (shapes.sheetStyle) {
             SheetStyle.BOTTOM_SHEET -> Alignment.BottomCenter
             SheetStyle.FULL_DIALOG -> Alignment.Center
@@ -578,8 +669,13 @@ fun UpdateSheetContent(
                 SheetStyle.FULL_DIALOG -> Modifier.fillMaxSize()
                 SheetStyle.BOTTOM_SHEET -> Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 640.dp)
+                    .let { if (useCompactStatus) it else it.heightIn(max = options.maxSheetHeight) }
                     .offset { IntOffset(0, animatedDragOffset.roundToInt().coerceAtLeast(0)) }
+                    .clickable(
+                        enabled = false,
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() }
+                    ) {}
             },
             shape = containerShape,
             color = colors.background
@@ -602,370 +698,599 @@ fun UpdateSheetContent(
                         .fillMaxWidth()
                         .widthIn(max = 720.dp)
                 ) {
-                if (isBottomSheet) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .pointerInput(Unit) {
-                                detectVerticalDragGestures(
-                                    onVerticalDrag = { _, dragAmount ->
-                                        dragOffsetPx = (dragOffsetPx + dragAmount).coerceAtLeast(0f)
-                                    },
-                                    onDragEnd = {
-                                        if (dragOffsetPx >= dismissThresholdPx) {
-                                            if (isActiveUpdate && onMinimize != null) onMinimize() else onDismiss()
-                                        }
-                                        dragOffsetPx = 0f
-                                    },
-                                    onDragCancel = { dragOffsetPx = 0f }
-                                )
-                            }
-                            .padding(top = 10.dp, bottom = 2.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
+                    if (isBottomSheet) {
                         Box(
                             modifier = Modifier
-                                .size(width = 36.dp, height = 4.dp)
-                                .clip(CircleShape)
-                                .background(colors.outline)
-                        )
-                    }
-                }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Surface(
-                    modifier = Modifier.size(48.dp),
-                    shape = CircleShape,
-                    color = colors.accentContainer
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        if (appIcon != null) {
-                            appIcon(Modifier.size(40.dp).clip(CircleShape))
-                        } else {
-                            Icon(
-                                Icons.Rounded.SystemUpdate,
-                                contentDescription = null,
-                                tint = colors.onAccentContainer,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = headerTitle,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.onBackground
-                    )
-                    if (subtitle.isNotBlank()) {
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onSurfaceVariant
-                        )
-                    }
-                }
-                IconButton(
-                    onClick = {
-                        if (isActiveUpdate && onMinimize != null) onMinimize() else onDismiss()
-                    }
-                ) {
-                    Icon(
-                        imageVector = if (isActiveUpdate) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.Close,
-                        contentDescription = if (isActiveUpdate) "Minimize" else strings.closeAction,
-                        tint = colors.onSurfaceVariant
-                    )
-                }
-            }
-
-            AnimatedContent(
-                targetState = body,
-                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                label = "updateBody"
-            ) { currentBody ->
-                when (currentBody) {
-                    UpdateDialogBody.DetailsLoading -> ChangelogListLoading(
-                        withSummary = hasUpdate || expectsUpdate,
-                        colors = colors,
-                        shapes = shapes,
-                        modifier = Modifier.padding(horizontal = 20.dp)
-                    )
-                    UpdateDialogBody.DetailsFailed -> Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 20.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        UpdoraNotice(
-                            icon = Icons.Rounded.ErrorOutline,
-                            text = state.changelogError ?: state.errorMessage ?: "Unable to load update details",
-                            colors = colors,
-                            tone = UpdoraTone.Error
-                        )
-                    }
-                    UpdateDialogBody.Details -> {
-                        var selectedFilter by remember { mutableStateOf<SectionKind?>(null) }
-                        val newReleases = state.changelogEntries.take(state.newReleaseCount)
-                        ChangelogTimelineList(
-                            entries = state.changelogEntries,
-                            olderEntries = state.olderChangelogEntries,
-                            olderLoading = state.olderLoading,
-                            olderFailed = state.olderFailed,
-                            onLoadOlder = { onLoadOlder?.invoke() },
-                            installedVersion = state.currentVersion,
-                            strings = strings,
-                            versionComparator = versionComparator,
-                            colors = colors,
-                            shapes = shapes,
-                            filterKind = selectedFilter,
-                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
-                            header = when {
-                                newReleases.isNotEmpty() && hasUpdate -> {
-                                    {
-                                        ChangelogUpdateSummary(
-                                            fromVersion = state.currentVersion,
-                                            toVersion = release.version,
-                                            entries = newReleases,
-                                            colors = colors,
-                                            shapes = shapes,
-                                            selectedFilter = selectedFilter,
-                                            onToggleFilter = { kind ->
-                                                selectedFilter = if (selectedFilter == kind) null else kind
+                                .fillMaxWidth()
+                                .pointerInput(Unit) {
+                                    detectVerticalDragGestures(
+                                        onVerticalDrag = { _, dragAmount ->
+                                            dragOffsetPx = (dragOffsetPx + dragAmount).coerceAtLeast(0f)
+                                        },
+                                        onDragEnd = {
+                                            if (dragOffsetPx >= dismissThresholdPx) {
+                                                if (isActiveUpdate && onMinimize != null) onMinimize() else onDismiss()
                                             }
-                                        )
-                                    }
-                                }
-                                isUpdateUnavailable -> {
-                                    {
-                                        UpdoraNotice(
-                                            icon = Icons.Rounded.HourglassEmpty,
-                                            text = strings.notReadyMessage,
-                                            colors = colors,
-                                            tone = UpdoraTone.Warning
-                                        )
-                                    }
-                                }
-                                else -> null
-                            }
-                        )
-                    }
-                    UpdateDialogBody.Downloading -> Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        DownloadProgressRingContent(
-                            downloadedBytes = state.downloadedBytes,
-                            totalBytes = state.totalBytes,
-                            progress = state.downloadProgress,
-                            waitingForNetwork = state.waitingForNetwork,
-                            waitingText = strings.waitingForNetwork,
-                            colors = colors,
-                            shapes = shapes
-                        )
-                    }
-                    UpdateDialogBody.Installing -> Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 28.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        PulsingLogoWithCaption(
-                            caption = strings.installingTitle,
-                            subtitle = strings.installingHint,
-                            appIcon = appIcon,
-                            colors = colors
-                        )
-                    }
-                    UpdateDialogBody.Failed -> Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        UpdoraNotice(
-                            icon = Icons.Rounded.ErrorOutline,
-                            text = state.errorMessage ?: "Installation failed",
-                            colors = colors,
-                            tone = UpdoraTone.Error
-                        )
-                    }
-                    UpdateDialogBody.Success -> Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        UpdateCompletedContent(
-                            version = release?.version ?: state.currentVersion,
-                            title = strings.updateCompletedTitle,
-                            colors = colors
-                        )
-                    }
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                val pageUrl = release?.pageUrl?.takeIf { it.isNotBlank() }
-                val showReleaseLink = pageUrl != null &&
-                    state.stage !in setOf(UpdateStage.DOWNLOADING, UpdateStage.INSTALLING, UpdateStage.INSTALLED)
-                if (showReleaseLink) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        OutlinedButton(
-                            onClick = {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent(Intent.ACTION_VIEW, Uri.parse(pageUrl))
-                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            dragOffsetPx = 0f
+                                        },
+                                        onDragCancel = { dragOffsetPx = 0f }
                                     )
                                 }
-                            },
-                            shape = CircleShape,
-                            border = BorderStroke(1.dp, colors.outline),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onBackground)
+                                .padding(top = 10.dp, bottom = 2.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(strings.releasePageAction)
-                        }
-                    }
-                }
-
-                when (state.stage) {
-                    UpdateStage.DOWNLOADING -> Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = { onMinimize?.invoke() ?: onDismiss() },
-                            modifier = Modifier.weight(1f).height(52.dp),
-                            shape = CircleShape,
-                            border = BorderStroke(1.dp, colors.outline),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onBackground)
-                        ) {
-                            Icon(Icons.Rounded.KeyboardArrowDown, null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Minimize", fontWeight = FontWeight.SemiBold)
-                        }
-                        if (onCancelDownload != null) {
-                            OutlinedButton(
-                                onClick = onCancelDownload,
-                                modifier = Modifier.weight(1f).height(52.dp),
-                                shape = CircleShape,
-                                border = BorderStroke(1.dp, colors.error.copy(alpha = 0.5f)),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error)
-                            ) {
-                                Icon(Icons.Rounded.Close, null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(strings.cancelAction, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                    }
-
-                    UpdateStage.READY_TO_INSTALL -> Button(
-                        onClick = onInstall,
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.accent,
-                            contentColor = colors.onAccent
-                        )
-                    ) {
-                        Icon(Icons.Rounded.InstallMobile, null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(strings.installAction, fontWeight = FontWeight.SemiBold)
-                    }
-
-                    UpdateStage.INSTALLING -> Unit
-
-                    UpdateStage.FAILED -> {
-                        Button(
-                            onClick = { if (hasUpdate) onRetry() else onRetryCheck?.invoke() },
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
-                            shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = colors.accent,
-                                contentColor = colors.onAccent
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 36.dp, height = 4.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.outline)
                             )
-                        ) {
-                            Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(strings.retryAction, fontWeight = FontWeight.SemiBold)
-                        }
-                        TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                            Text(strings.cancelAction, color = colors.onSurfaceVariant)
                         }
                     }
 
-                    UpdateStage.INSTALLED -> OutlinedButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                        shape = CircleShape,
-                        border = BorderStroke(1.dp, colors.outline),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onBackground)
-                    ) { Text(strings.closeAction, fontWeight = FontWeight.SemiBold) }
-
-                    else -> if (hasUpdate || expectsUpdate) {
-                        val ctaLabel = if (release != null && release.sizeBytes > 0L) {
-                            "${strings.downloadAction} · ${formatBytes(release.sizeBytes)}"
-                        } else {
-                            strings.downloadAction
-                        }
-                        Button(
-                            onClick = { onDownload(false) },
-                            enabled = hasUpdate,
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
-                            shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = colors.accent,
-                                contentColor = colors.onAccent
-                            )
-                        ) {
-                            Icon(Icons.Rounded.Download, null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(ctaLabel, fontWeight = FontWeight.SemiBold)
-                        }
-                        if (!hasUpdate && !state.isChecking && onRetryCheck != null) {
-                            OutlinedButton(
-                                onClick = onRetryCheck,
-                                modifier = Modifier.fillMaxWidth().height(52.dp),
-                                shape = CircleShape,
-                                border = BorderStroke(1.dp, colors.outline),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onBackground)
-                            ) {
-                                Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text(strings.retryAction, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
+                    if (headerSlot != null) {
+                        headerSlot()
                     } else {
-                        OutlinedButton(
-                            onClick = onDismiss,
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
-                            shape = CircleShape,
-                            border = BorderStroke(1.dp, colors.outline),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onBackground)
-                        ) { Text(strings.closeAction, fontWeight = FontWeight.SemiBold) }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Surface(
+                                modifier = Modifier.size(48.dp),
+                                shape = if (useCompactStatus) RoundedCornerShape(14.dp) else CircleShape,
+                                color = colors.accentContainer
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    if (appIcon != null) {
+                                        appIcon(
+                                            Modifier
+                                                .size(if (useCompactStatus) 44.dp else 40.dp)
+                                                .clip(if (useCompactStatus) RoundedCornerShape(12.dp) else CircleShape)
+                                        )
+                                    } else {
+                                        Icon(
+                                            Icons.Rounded.SystemUpdate,
+                                            contentDescription = null,
+                                            tint = colors.onAccentContainer,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = headerTitle,
+                                    style = if (useCompactStatus) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.onBackground
+                                )
+                                if (subtitle.isNotBlank()) {
+                                    Text(
+                                        text = subtitle,
+                                        style = if (useCompactStatus) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+                                        color = colors.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            IconButton(
+                                onClick = {
+                                    if (isActiveUpdate && onMinimize != null) onMinimize() else onDismiss()
+                                }
+                            ) {
+                                if (!isActiveUpdate && closeIcon != null) {
+                                    closeIcon()
+                                } else {
+                                    Icon(
+                                        imageVector = if (isActiveUpdate) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.Close,
+                                        contentDescription = if (isActiveUpdate) strings.minimizeAction else strings.closeAction,
+                                        tint = colors.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    val contentModifier = if (useCompactStatus) {
+                        Modifier.fillMaxWidth()
+                    } else {
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    }
+
+                    AnimatedContent(
+                        targetState = body,
+                        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
+                        modifier = contentModifier,
+                        label = "updateBody"
+                    ) { currentBody ->
+                        if (bodySlot != null && currentBody != UpdateDialogBody.CompactStatus) {
+                            bodySlot(state)
+                        } else when (currentBody) {
+                            UpdateDialogBody.CompactStatus -> {
+                                if (statusContentSlot != null) {
+                                    statusContentSlot(state)
+                                } else {
+                                    CompactStatusBody(
+                                        state = state,
+                                        strings = strings,
+                                        colors = colors,
+                                        successIcon = successIcon,
+                                        errorIcon = errorIcon
+                                    )
+                                }
+                            }
+                            UpdateDialogBody.DetailsLoading -> ChangelogListLoading(
+                                withSummary = hasUpdate || expectsUpdate,
+                                colors = colors,
+                                shapes = shapes,
+                                modifier = Modifier.padding(horizontal = 20.dp)
+                            )
+                            UpdateDialogBody.DetailsFailed -> Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 20.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                UpdoraNotice(
+                                    icon = Icons.Rounded.ErrorOutline,
+                                    text = state.changelogError ?: state.errorMessage ?: strings.unableToLoadDetailsMessage,
+                                    colors = colors,
+                                    tone = UpdoraTone.Error
+                                )
+                            }
+                            UpdateDialogBody.Details -> {
+                                var selectedFilter by remember { mutableStateOf<SectionKind?>(null) }
+                                val newReleases = state.changelogEntries.take(state.newReleaseCount)
+                                ChangelogTimelineList(
+                                    entries = state.changelogEntries,
+                                    olderEntries = state.olderChangelogEntries,
+                                    olderLoading = state.olderLoading,
+                                    olderFailed = state.olderFailed,
+                                    onLoadOlder = { onLoadOlder?.invoke() },
+                                    installedVersion = state.currentVersion,
+                                    strings = strings,
+                                    versionComparator = versionComparator,
+                                    colors = colors,
+                                    shapes = shapes,
+                                    filterKind = selectedFilter,
+                                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+                                    header = when {
+                                        newReleases.isNotEmpty() && hasUpdate -> {
+                                            {
+                                                ChangelogUpdateSummary(
+                                                    fromVersion = state.currentVersion,
+                                                    toVersion = release.version,
+                                                    entries = newReleases,
+                                                    colors = colors,
+                                                    shapes = shapes,
+                                                    selectedFilter = selectedFilter,
+                                                    onToggleFilter = { kind ->
+                                                        selectedFilter = if (selectedFilter == kind) null else kind
+                                                    }
+                                                )
+                                            }
+                                        }
+                                        isUpdateUnavailable -> {
+                                            {
+                                                UpdoraNotice(
+                                                    icon = Icons.Rounded.HourglassEmpty,
+                                                    text = strings.notReadyMessage,
+                                                    colors = colors,
+                                                    tone = UpdoraTone.Warning
+                                                )
+                                            }
+                                        }
+                                        else -> null
+                                    }
+                                )
+                            }
+                            UpdateDialogBody.Downloading -> Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                DownloadProgressRingContent(
+                                    downloadedBytes = state.downloadedBytes,
+                                    totalBytes = state.totalBytes,
+                                    progress = state.downloadProgress,
+                                    waitingForNetwork = state.waitingForNetwork,
+                                    waitingText = strings.waitingForNetwork,
+                                    colors = colors,
+                                    shapes = shapes
+                                )
+                            }
+                            UpdateDialogBody.Installing -> Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 28.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                PulsingLogoWithCaption(
+                                    caption = strings.installingTitle,
+                                    subtitle = strings.installingHint,
+                                    appIcon = appIcon,
+                                    colors = colors
+                                )
+                            }
+                            UpdateDialogBody.Failed -> Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 24.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                UpdoraNotice(
+                                    icon = Icons.Rounded.ErrorOutline,
+                                    text = state.errorMessage ?: strings.installFailedFallbackMessage,
+                                    colors = colors,
+                                    tone = UpdoraTone.Error
+                                )
+                            }
+                            UpdateDialogBody.Success -> Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                UpdateCompletedContent(
+                                    version = release?.version ?: state.currentVersion,
+                                    title = strings.updateCompletedTitle,
+                                    colors = colors
+                                )
+                            }
+                        }
+                    }
+
+                    if (footerSlot != null) {
+                        footerSlot(state)
+                    } else if (useCompactStatus) {
+                        CompactStatusActions(
+                            state = state,
+                            strings = strings,
+                            colors = colors,
+                            showHistoryButton = options.showHistoryButton,
+                            historyIcon = historyIcon,
+                            refreshIcon = refreshIcon,
+                            onOpenHistory = {
+                                if (onOpenHistory != null) {
+                                    onOpenHistory()
+                                } else {
+                                    internalHistoryOpen = true
+                                    onLoadOlder?.invoke()
+                                }
+                            },
+                            onRetryCheck = onRetryCheck,
+                            onDismiss = onDismiss
+                        )
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            val pageUrl = release?.pageUrl?.takeIf { it.isNotBlank() }
+                            val showReleaseLink = options.showReleaseLink &&
+                                pageUrl != null &&
+                                state.stage !in setOf(
+                                    UpdateStage.DOWNLOADING,
+                                    UpdateStage.INSTALLING,
+                                    UpdateStage.INSTALLED
+                                )
+                            if (showReleaseLink) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End
+                                ) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            runCatching {
+                                                context.startActivity(
+                                                    Intent(Intent.ACTION_VIEW, Uri.parse(pageUrl))
+                                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                )
+                                            }
+                                        },
+                                        shape = CircleShape,
+                                        border = BorderStroke(1.dp, colors.outline),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onBackground)
+                                    ) {
+                                        Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(strings.releasePageAction)
+                                    }
+                                }
+                            }
+
+                            when (state.stage) {
+                                UpdateStage.DOWNLOADING -> Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = { onMinimize?.invoke() ?: onDismiss() },
+                                        modifier = Modifier.weight(1f).height(52.dp),
+                                        shape = CircleShape,
+                                        border = BorderStroke(1.dp, colors.outline),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onBackground)
+                                    ) {
+                                        Icon(Icons.Rounded.KeyboardArrowDown, null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(strings.minimizeAction, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    if (onCancelDownload != null) {
+                                        OutlinedButton(
+                                            onClick = onCancelDownload,
+                                            modifier = Modifier.weight(1f).height(52.dp),
+                                            shape = CircleShape,
+                                            border = BorderStroke(1.dp, colors.error.copy(alpha = 0.5f)),
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error)
+                                        ) {
+                                            Icon(Icons.Rounded.Close, null, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(strings.cancelAction, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                }
+
+                                UpdateStage.READY_TO_INSTALL -> Button(
+                                    onClick = onInstall,
+                                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                                    shape = CircleShape,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = colors.accent,
+                                        contentColor = colors.onAccent
+                                    )
+                                ) {
+                                    Icon(Icons.Rounded.InstallMobile, null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(strings.installAction, fontWeight = FontWeight.SemiBold)
+                                }
+
+                                UpdateStage.INSTALLING -> Unit
+
+                                UpdateStage.FAILED -> {
+                                    Button(
+                                        onClick = { if (hasUpdate) onRetry() else onRetryCheck?.invoke() },
+                                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                                        shape = CircleShape,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = colors.accent,
+                                            contentColor = colors.onAccent
+                                        )
+                                    ) {
+                                        if (refreshIcon != null) {
+                                            refreshIcon()
+                                        } else {
+                                            Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(18.dp))
+                                        }
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(strings.retryAction, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                                        Text(strings.cancelAction, color = colors.onSurfaceVariant)
+                                    }
+                                }
+
+                                UpdateStage.INSTALLED -> OutlinedButton(
+                                    onClick = onDismiss,
+                                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                                    shape = CircleShape,
+                                    border = BorderStroke(1.dp, colors.outline),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onBackground)
+                                ) { Text(strings.closeAction, fontWeight = FontWeight.SemiBold) }
+
+                                else -> if (hasUpdate || expectsUpdate) {
+                                    val ctaLabel = if (release != null && release.sizeBytes > 0L) {
+                                        "${strings.downloadAction} · ${formatBytes(release.sizeBytes)}"
+                                    } else {
+                                        strings.downloadAction
+                                    }
+                                    Button(
+                                        onClick = { onDownload(false) },
+                                        enabled = hasUpdate,
+                                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                                        shape = CircleShape,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = colors.accent,
+                                            contentColor = colors.onAccent
+                                        )
+                                    ) {
+                                        Icon(Icons.Rounded.Download, null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(ctaLabel, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    if (!hasUpdate && !state.isChecking && onRetryCheck != null) {
+                                        OutlinedButton(
+                                            onClick = onRetryCheck,
+                                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                                            shape = CircleShape,
+                                            border = BorderStroke(1.dp, colors.outline),
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onBackground)
+                                        ) {
+                                            if (refreshIcon != null) {
+                                                refreshIcon()
+                                            } else {
+                                                Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(18.dp))
+                                            }
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(strings.retryAction, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                } else {
+                                    OutlinedButton(
+                                        onClick = onDismiss,
+                                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                                        shape = CircleShape,
+                                        border = BorderStroke(1.dp, colors.outline),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onBackground)
+                                    ) { Text(strings.closeAction, fontWeight = FontWeight.SemiBold) }
+                                }
+                            }
+                        }
                     }
                 }
             }
-                }
         }
     }
+}
+
+@Composable
+private fun CompactStatusBody(
+    state: UpdateState,
+    strings: UpdateStrings,
+    colors: UpdoraColors,
+    successIcon: (@Composable () -> Unit)?,
+    errorIcon: (@Composable () -> Unit)?
+) {
+    val notConfigured = state.notConfigured
+    val isChecking = !notConfigured && state.stage == UpdateStage.CHECKING
+    val isFailed = !notConfigured && state.stage == UpdateStage.FAILED
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(68.dp)
+                .clip(CircleShape)
+                .background(if (isFailed) colors.errorContainer else colors.accentContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            when {
+                isChecking -> CircularProgressIndicator(
+                    modifier = Modifier.size(30.dp),
+                    strokeWidth = 3.dp,
+                    color = colors.accent,
+                    trackColor = colors.track
+                )
+                isFailed -> if (errorIcon != null) {
+                    errorIcon()
+                } else {
+                    Icon(
+                        Icons.Rounded.ErrorOutline,
+                        contentDescription = null,
+                        tint = colors.onErrorContainer,
+                        modifier = Modifier.size(34.dp)
+                    )
+                }
+                else -> if (successIcon != null) {
+                    successIcon()
+                } else {
+                    Icon(
+                        Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(36.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        Text(
+            text = when {
+                notConfigured -> strings.notConfiguredTitle
+                isChecking -> strings.checkingTitle
+                isFailed -> strings.installFailedTitle
+                else -> strings.upToDateTitle
+            },
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = colors.onBackground,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = when {
+                notConfigured -> strings.notConfiguredDescription
+                isChecking -> strings.checkingDescription
+                isFailed -> state.errorMessage?.takeIf { it.isNotBlank() } ?: strings.failedDescription
+                else -> strings.upToDateDescription
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun CompactStatusActions(
+    state: UpdateState,
+    strings: UpdateStrings,
+    colors: UpdoraColors,
+    showHistoryButton: Boolean,
+    historyIcon: (@Composable () -> Unit)?,
+    refreshIcon: (@Composable () -> Unit)?,
+    onOpenHistory: () -> Unit,
+    onRetryCheck: (() -> Unit)?,
+    onDismiss: () -> Unit
+) {
+    val notConfigured = state.notConfigured
+    val isChecking = !notConfigured && state.stage == UpdateStage.CHECKING
+    val isFailed = !notConfigured && state.stage == UpdateStage.FAILED
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (showHistoryButton && !notConfigured) {
+            OutlinedButton(
+                onClick = onOpenHistory,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp),
+                shape = CircleShape,
+                border = BorderStroke(1.dp, colors.outline),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onBackground)
+            ) {
+                if (historyIcon != null) {
+                    historyIcon()
+                } else {
+                    Icon(Icons.Rounded.History, contentDescription = null, modifier = Modifier.size(18.dp))
+                }
+                Spacer(Modifier.width(6.dp))
+                Text(strings.historyAction, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Button(
+            onClick = {
+                if (isChecking || notConfigured || onRetryCheck == null) onDismiss() else onRetryCheck()
+            },
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp),
+            shape = CircleShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = colors.accent,
+                contentColor = colors.onAccent
+            )
+        ) {
+            if (!isChecking && !notConfigured && onRetryCheck != null) {
+                if (refreshIcon != null) {
+                    refreshIcon()
+                } else {
+                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                }
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(
+                text = when {
+                    notConfigured || onRetryCheck == null -> strings.closeAction
+                    isChecking -> strings.cancelAction
+                    isFailed -> strings.retryAction
+                    else -> strings.checkAgainAction
+                },
+                fontWeight = FontWeight.SemiBold
+            )
+        }
     }
 }
 
@@ -975,6 +1300,7 @@ fun AutoUpdatePolicyDialog(
     selected: AutoUpdatePolicy,
     onSelect: (AutoUpdatePolicy) -> Unit,
     onDismiss: () -> Unit,
+    strings: UpdateStrings = UpdateStrings(),
     colors: UpdoraColors = LocalUpdoraTheme.current.colors
 ) {
     AlertDialog(
@@ -982,7 +1308,7 @@ fun AutoUpdatePolicyDialog(
         containerColor = colors.surface,
         titleContentColor = colors.onBackground,
         textContentColor = colors.onSurfaceVariant,
-        title = { Text("Auto-update behavior", fontWeight = FontWeight.Bold) },
+        title = { Text(strings.policyDialogTitle, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AutoUpdatePolicy.entries.forEach { policy ->
@@ -1038,7 +1364,7 @@ fun AutoUpdatePolicyDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close", color = colors.accent, fontWeight = FontWeight.SemiBold)
+                Text(strings.closeAction, color = colors.accent, fontWeight = FontWeight.SemiBold)
             }
         }
     )

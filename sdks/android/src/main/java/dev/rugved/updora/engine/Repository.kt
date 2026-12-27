@@ -65,22 +65,34 @@ class UpdateRepository(
     @Volatile
     private var resolved: Resolved? = null
 
-    suspend fun refresh(channel: ReleaseChannel = config.channelProvider()): ReleaseAsset? =
-        awaitFetch(channel)
+    suspend fun refresh(
+        channel: ReleaseChannel = config.channelProvider(),
+        force: Boolean = false
+    ): ReleaseAsset? = awaitFetch(channel, force)
 
     suspend fun getOrRefresh(channel: ReleaseChannel = config.channelProvider()): ReleaseAsset? {
         val current = resolved
         if (current != null && current.channel == channel && current.asset != null) {
             return current.asset
         }
-        return awaitFetch(channel)
+        return awaitFetch(channel, force = false)
     }
 
-    private suspend fun awaitFetch(channel: ReleaseChannel): ReleaseAsset? {
+    /** Clears cached check results, parsed Markdown changelogs, and release-note entries. */
+    suspend fun clearCache() {
+        refreshMutex.withLock {
+            resolved = null
+            changelogCache.clear()
+        }
+        releaseNotesCache.clear()
+    }
+
+    private suspend fun awaitFetch(channel: ReleaseChannel, force: Boolean): ReleaseAsset? {
         val deferred = refreshMutex.withLock {
             requestedChannel = channel
             val cached = resolved
-            if (cached != null &&
+            if (!force &&
+                cached != null &&
                 cached.channel == channel &&
                 System.currentTimeMillis() - cached.resolvedAtMs < config.resultReuseWindowMs
             ) {
@@ -161,6 +173,7 @@ class UpdateRepository(
         val reqBuilder = Request.Builder()
             .url(release.downloadUrl)
             .header("User-Agent", config.userAgent)
+        config.customHeaders.forEach { (k, v) -> reqBuilder.header(k, v) }
         if (existingBytes > 0L) {
             reqBuilder.header("Range", "bytes=$existingBytes-")
         }
@@ -232,12 +245,12 @@ class UpdateRepository(
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit
     ): Unit = withContext(Dispatchers.IO) {
         clearStagedApk()
-        val req = Request.Builder()
+        val reqBuilder = Request.Builder()
             .url(release.downloadUrl)
             .header("User-Agent", config.userAgent)
-            .build()
+        config.customHeaders.forEach { (k, v) -> reqBuilder.header(k, v) }
 
-        config.httpClient.newCall(req).execute().use { response ->
+        config.httpClient.newCall(reqBuilder.build()).execute().use { response ->
             if (!response.isSuccessful) {
                 throw IOException("Update download failed (HTTP ${response.code})")
             }

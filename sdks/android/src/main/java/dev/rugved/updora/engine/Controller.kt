@@ -64,7 +64,8 @@ class UpdateController(
             channel = config.channelProvider(),
             policy = config.policyProvider(),
             interval = config.intervalProvider(),
-            currentVersion = config.currentVersion
+            currentVersion = config.currentVersion,
+            notConfigured = !config.enabled
         )
     )
     val state: StateFlow<UpdateState> = _state.asStateFlow()
@@ -74,6 +75,7 @@ class UpdateController(
     private var olderJob: Job? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var receiverRegistered = false
+    private var lastReportedStage: UpdateStage = UpdateStage.IDLE
 
     private val installReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -91,12 +93,13 @@ class UpdateController(
                 }
                 PackageInstaller.STATUS_SUCCESS -> {
                     repository.clearStagedApk()
-                    _state.update { it.copy(stage = UpdateStage.INSTALLED, errorMessage = null) }
+                    updateState { it.copy(stage = UpdateStage.INSTALLED, errorMessage = null) }
+                    config.callbacks.onInstallOutcome?.invoke(InstallOutcome.Success)
                     playSound(config.sounds.onUpdateCompleted, config.sounds.updateCompletedRes)
                 }
                 PackageInstaller.STATUS_FAILURE_ABORTED -> {
                     repository.clearStagedApk()
-                    _state.update {
+                    updateState {
                         it.copy(
                             stage = if (it.availableRelease != null) UpdateStage.AVAILABLE else UpdateStage.IDLE,
                             errorMessage = null
@@ -107,8 +110,9 @@ class UpdateController(
                     repository.clearStagedApk()
                     val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                         ?.takeIf { it.isNotBlank() }
-                        ?: "Installation failed (status $status)"
-                    _state.update { it.copy(stage = UpdateStage.FAILED, errorMessage = message) }
+                        ?: "${config.strings.installFailedFallbackMessage} (status $status)"
+                    updateState { it.copy(stage = UpdateStage.FAILED, errorMessage = message) }
+                    config.callbacks.onInstallOutcome?.invoke(InstallOutcome.Failure(message))
                 }
             }
         }
@@ -126,6 +130,19 @@ class UpdateController(
             )
             receiverRegistered = true
         }
+    }
+
+    private fun updateState(transform: (UpdateState) -> UpdateState) {
+        var newStage: UpdateStage? = null
+        _state.update { prev ->
+            val next = transform(prev)
+            if (next.stage != lastReportedStage) {
+                lastReportedStage = next.stage
+                newStage = next.stage
+            }
+            next
+        }
+        newStage?.let { s -> runCatching { config.callbacks.onStageChanged?.invoke(s) } }
     }
 
     fun reloadExtensions() {
@@ -158,10 +175,11 @@ class UpdateController(
     }
 
     fun checkOnLaunchIfEnabled() {
+        if (!config.enabled) return
         val policy = config.policyProvider()
         syncPreferences()
         if (!policy.checksOnLaunch) return
-        checkForUpdate(autoTriggered = true)
+        checkForUpdate(autoTriggered = true, force = false)
     }
 
     /**
@@ -177,47 +195,83 @@ class UpdateController(
             return false
         }
         intent.removeExtra(UpdateNotifications.EXTRA_TRIGGER_UPDATE_CHECK)
-        if (_state.value.availableRelease == null && _state.value.stage != UpdateStage.CHECKING) {
-            checkForUpdate(autoTriggered = false)
+        if (config.enabled && _state.value.availableRelease == null && _state.value.stage != UpdateStage.CHECKING) {
+            checkForUpdate(autoTriggered = false, force = false)
         }
         onShowUpdate?.invoke()
         return true
     }
 
     fun syncPreferences() {
-        _state.update {
+        updateState {
             it.copy(
                 channel = config.channelProvider(),
                 policy = config.policyProvider(),
                 interval = config.intervalProvider(),
-                currentVersion = config.currentVersion
+                currentVersion = config.currentVersion,
+                notConfigured = !config.enabled
             )
         }
     }
 
-    fun checkForUpdate(autoTriggered: Boolean = false) {
+    /** Clears cached release/changelog responses so the next check fetches fresh data. */
+    fun clearCache() {
+        scope.launch { repository.clearCache() }
+    }
+
+    /** Convenience helper for manual "Check again" buttons that bypasses the reuse cache window. */
+    fun forceCheckForUpdate() {
+        checkForUpdate(autoTriggered = false, force = true)
+    }
+
+    /** Loads both current changelog entries and earlier release history in one call. */
+    fun openHistory() {
+        if (!config.enabled) return
+        loadChangelog()
+        loadOlderChangelog()
+    }
+
+    fun checkForUpdate(autoTriggered: Boolean = false, force: Boolean = !autoTriggered) {
+        if (!config.enabled) {
+            updateState {
+                it.copy(
+                    stage = UpdateStage.IDLE,
+                    availableRelease = null,
+                    errorMessage = null,
+                    notConfigured = true
+                )
+            }
+            return
+        }
         val channel = config.channelProvider()
         val policy = config.policyProvider()
         activeJob?.cancel()
         activeJob = scope.launch {
-            _state.update {
+            updateState {
                 it.copy(
                     stage = UpdateStage.CHECKING,
                     channel = channel,
                     policy = policy,
                     currentVersion = config.currentVersion,
                     errorMessage = null,
-                    showMeteredWarning = false
+                    showMeteredWarning = false,
+                    notConfigured = false
                 )
             }
-            val asset = repository.refresh(channel)
-            when (val result = repository.lastCheck.value) {
+            val asset = repository.refresh(channel, force = force)
+            val checkedAt = System.currentTimeMillis()
+            val result = repository.lastCheck.value
+            if (result != null) {
+                runCatching { config.callbacks.onCheckResult?.invoke(result) }
+            }
+            when (result) {
                 is UpdateCheckResult.Available -> {
-                    _state.update {
+                    updateState {
                         it.copy(
                             stage = UpdateStage.AVAILABLE,
                             availableRelease = asset,
                             lastCheckResult = result,
+                            lastCheckedAtMs = checkedAt,
                             errorMessage = null
                         )
                     }
@@ -228,48 +282,52 @@ class UpdateController(
                     }
                 }
                 is UpdateCheckResult.UpToDate -> {
-                    _state.update {
+                    updateState {
                         it.copy(
                             stage = UpdateStage.UP_TO_DATE,
                             availableRelease = null,
                             lastCheckResult = result,
+                            lastCheckedAtMs = checkedAt,
                             errorMessage = null
                         )
                     }
                     loadChangelog()
                 }
                 is UpdateCheckResult.Failed -> {
-                    _state.update {
+                    updateState {
                         it.copy(
                             stage = UpdateStage.FAILED,
                             lastCheckResult = result,
-                            errorMessage = result.error.message ?: "Unable to check for updates"
+                            lastCheckedAtMs = checkedAt,
+                            errorMessage = result.error.message ?: config.strings.unableToCheckMessage
                         )
                     }
                 }
-                null -> _state.update { it.copy(stage = UpdateStage.IDLE) }
+                null -> updateState { it.copy(stage = UpdateStage.IDLE, lastCheckedAtMs = checkedAt) }
             }
         }
     }
 
     fun downloadUpdate(ignoreMeteredCheck: Boolean = false) {
+        if (!config.enabled) return
         val release = _state.value.availableRelease ?: return
         val policy = config.policyProvider()
         if (policy.sparesMobileData && isNetworkMetered() && !ignoreMeteredCheck) {
-            _state.update { it.copy(showMeteredWarning = true) }
+            updateState { it.copy(showMeteredWarning = true) }
             return
         }
         if (config.installStrategy == InstallStrategy.BROWSER_HANDOFF) {
             val outcome = installer.install(repository.downloadedApk, release.downloadUrl.ifBlank { release.pageUrl })
+            runCatching { config.callbacks.onInstallOutcome?.invoke(outcome) }
             if (outcome is InstallOutcome.Failure) {
-                _state.update { it.copy(stage = UpdateStage.FAILED, errorMessage = outcome.message) }
+                updateState { it.copy(stage = UpdateStage.FAILED, errorMessage = outcome.message) }
             }
             return
         }
         activeJob?.cancel()
         activeJob = scope.launch {
             startNetworkObserver()
-            _state.update {
+            updateState {
                 it.copy(
                     stage = UpdateStage.DOWNLOADING,
                     downloadedBytes = 0L,
@@ -282,7 +340,8 @@ class UpdateController(
             try {
                 if (config.installStrategy == InstallStrategy.PACKAGE_INSTALLER_SESSION) {
                     repository.streamInstallToSession(release) { downloaded, total ->
-                        _state.update {
+                        runCatching { config.callbacks.onDownloadProgress?.invoke(downloaded, total) }
+                        updateState {
                             it.copy(
                                 downloadedBytes = downloaded,
                                 totalBytes = if (total > 0L) total else it.totalBytes,
@@ -291,7 +350,7 @@ class UpdateController(
                         }
                     }
                     stopNetworkObserver()
-                    _state.update {
+                    updateState {
                         it.copy(
                             stage = UpdateStage.READY_TO_INSTALL,
                             waitingForNetwork = false
@@ -299,7 +358,8 @@ class UpdateController(
                     }
                 } else {
                     val apkFile = repository.download(release) { downloaded, total ->
-                        _state.update {
+                        runCatching { config.callbacks.onDownloadProgress?.invoke(downloaded, total) }
+                        updateState {
                             it.copy(
                                 downloadedBytes = downloaded,
                                 totalBytes = if (total > 0L) total else it.totalBytes,
@@ -308,7 +368,7 @@ class UpdateController(
                         }
                     }
                     stopNetworkObserver()
-                    _state.update {
+                    updateState {
                         it.copy(
                             stage = UpdateStage.READY_TO_INSTALL,
                             waitingForNetwork = false
@@ -319,18 +379,18 @@ class UpdateController(
             } catch (cancelled: CancellationException) {
                 stopNetworkObserver()
                 repository.clearStagedApk()
-                _state.update { it.copy(waitingForNetwork = false) }
+                updateState { it.copy(waitingForNetwork = false) }
                 throw cancelled
             } catch (error: Throwable) {
                 stopNetworkObserver()
                 repository.clearStagedApk()
-                _state.update {
+                updateState {
                     it.copy(
                         stage = UpdateStage.FAILED,
                         downloadedBytes = 0L,
                         totalBytes = 0L,
                         waitingForNetwork = false,
-                        errorMessage = error.message ?: "Failed to download update"
+                        errorMessage = error.message ?: config.strings.downloadFailedMessage
                     )
                 }
             }
@@ -340,10 +400,10 @@ class UpdateController(
     fun installUpdate() {
         val release = _state.value.availableRelease
         if (!repository.hasDownloadedApk()) {
-            _state.update {
+            updateState {
                 it.copy(
                     stage = if (release != null) UpdateStage.AVAILABLE else UpdateStage.IDLE,
-                    errorMessage = "Downloaded update file is missing"
+                    errorMessage = config.strings.missingApkMessage
                 )
             }
             return
@@ -352,23 +412,26 @@ class UpdateController(
     }
 
     private fun installDownloadedApk(apkFile: File, release: ReleaseAsset?) {
-        _state.update { it.copy(stage = UpdateStage.INSTALLING, errorMessage = null) }
-        when (val outcome = installer.install(apkFile, release?.downloadUrl ?: release?.pageUrl)) {
-            InstallOutcome.Launched -> _state.update { it.copy(stage = UpdateStage.READY_TO_INSTALL) }
+        updateState { it.copy(stage = UpdateStage.INSTALLING, errorMessage = null) }
+        val outcome = installer.install(apkFile, release?.downloadUrl ?: release?.pageUrl)
+        runCatching { config.callbacks.onInstallOutcome?.invoke(outcome) }
+        when (outcome) {
+            InstallOutcome.Launched -> updateState { it.copy(stage = UpdateStage.READY_TO_INSTALL) }
             InstallOutcome.Success -> {
-                _state.update { it.copy(stage = UpdateStage.INSTALLED) }
+                updateState { it.copy(stage = UpdateStage.INSTALLED) }
                 playSound(config.sounds.onUpdateCompleted, config.sounds.updateCompletedRes)
             }
-            is InstallOutcome.Failure -> _state.update {
+            is InstallOutcome.Failure -> updateState {
                 it.copy(stage = UpdateStage.FAILED, errorMessage = outcome.message)
             }
         }
     }
 
     fun loadChangelog() {
+        if (!config.enabled) return
         changelogJob?.cancel()
         changelogJob = scope.launch {
-            _state.update { it.copy(changelogLoading = true, changelogError = null) }
+            updateState { it.copy(changelogLoading = true, changelogError = null) }
             val release = _state.value.availableRelease
             val targetIsPrerelease = release?.prerelease == true ||
                 config.versionComparator.isPrerelease(config.currentVersion)
@@ -414,7 +477,7 @@ class UpdateController(
                 val display = newer + installedRun.filter {
                     config.versionComparator.normalize(it.version) !in shownVersions
                 }
-                _state.update {
+                updateState {
                     it.copy(
                         changelogEntries = display.ifEmpty {
                             if (release != null && allowFallback) listOf(config.changelogParser.fromReleaseNotes(release))
@@ -433,7 +496,7 @@ class UpdateController(
                     null
                 }
                 if (!fallback.isNullOrEmpty()) {
-                    _state.update {
+                    updateState {
                         it.copy(
                             changelogEntries = fallback,
                             newReleaseCount = 1,
@@ -442,10 +505,10 @@ class UpdateController(
                         )
                     }
                 } else {
-                    _state.update {
+                    updateState {
                         it.copy(
                             changelogLoading = false,
-                            changelogError = error.message ?: "Unable to load changelog"
+                            changelogError = error.message ?: config.strings.unableToLoadChangelogMessage
                         )
                     }
                 }
@@ -454,6 +517,7 @@ class UpdateController(
     }
 
     fun loadOlderChangelog() {
+        if (!config.enabled) return
         val current = _state.value
         if (current.olderLoading || current.olderChangelogEntries != null) return
         val exclude = current.changelogEntries
@@ -461,7 +525,7 @@ class UpdateController(
             .toSet()
         olderJob?.cancel()
         olderJob = scope.launch {
-            _state.update { it.copy(olderLoading = true, olderFailed = false) }
+            updateState { it.copy(olderLoading = true, olderFailed = false) }
             try {
                 val entries = when (config.changelogMode) {
                     ChangelogMode.RELEASE_NOTES_ONLY -> repository.fetchReleaseNoteEntries(ReleaseChannel.STABLE)
@@ -473,27 +537,27 @@ class UpdateController(
                     val norm = config.versionComparator.normalize(it.version)
                     norm !in exclude && !it.isPrerelease
                 }
-                _state.update {
+                updateState {
                     it.copy(olderChangelogEntries = older, olderLoading = false, olderFailed = false)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Throwable) {
-                _state.update { it.copy(olderLoading = false, olderFailed = true) }
+                updateState { it.copy(olderLoading = false, olderFailed = true) }
             }
         }
     }
 
     fun resetOlderChangelog() {
         olderJob?.cancel()
-        _state.update { it.copy(olderChangelogEntries = null, olderLoading = false, olderFailed = false) }
+        updateState { it.copy(olderChangelogEntries = null, olderLoading = false, olderFailed = false) }
     }
 
     fun cancelDownload() {
         activeJob?.cancel()
         stopNetworkObserver()
         repository.clearStagedApk()
-        _state.update {
+        updateState {
             it.copy(
                 stage = if (it.availableRelease != null) UpdateStage.AVAILABLE else UpdateStage.IDLE,
                 downloadedBytes = 0L,
@@ -506,14 +570,14 @@ class UpdateController(
     }
 
     fun dismissMeteredWarning() {
-        _state.update { it.copy(showMeteredWarning = false) }
+        updateState { it.copy(showMeteredWarning = false) }
     }
 
     fun resetState() {
         activeJob?.cancel()
         stopNetworkObserver()
         repository.clearStagedApk()
-        _state.update {
+        updateState {
             it.copy(
                 stage = if (it.availableRelease != null) UpdateStage.AVAILABLE else UpdateStage.IDLE,
                 downloadedBytes = 0L,
@@ -547,11 +611,11 @@ class UpdateController(
         val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                _state.update { it.copy(waitingForNetwork = false) }
+                updateState { it.copy(waitingForNetwork = false) }
             }
 
             override fun onLost(network: Network) {
-                _state.update {
+                updateState {
                     if (it.stage == UpdateStage.DOWNLOADING) it.copy(waitingForNetwork = !isNetworkConnected())
                     else it
                 }

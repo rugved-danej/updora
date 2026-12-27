@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.0] (2026-12-27)
+
+- feat(android): add native compact status mode (`compactStatusWhenUpToDate`) with `History`, `Check Again`, `Retry`, and not-configured states inside `UpdateSheetDialog` / `UpdateSheetContent`
+- feat(android): add `UpdateCheckInterval.MONTHLY` and custom interval scheduling via `intervalMinutesProvider` and `UpdateCheckWorker.scheduleMinutes()`
+- feat(android): add `UpdateConfig.enabled`, `customHeaders`, `UpdateCallbacks`, `Updora.disabled()`, and `force` refresh + `clearCache()` on `UpdateController` / `UpdateRepository`
+- feat(android): expose full composable slot & icon overrides (`headerSlot`, `bodySlot`, `footerSlot`, `statusContentSlot`, `UpdateSheetOptions`) and backdrop-tap dismissal
+- feat(android): localize all previously hardcoded UI strings through `UpdateStrings` and persist full config snapshot fields in `WorkerSnapshotStore`
+
 ## [1.1.1] (2026-12-23)
 
 - chore(ci): remove auto-semver workflow, script, and doc (manual releases via `version.properties` and signed tags)

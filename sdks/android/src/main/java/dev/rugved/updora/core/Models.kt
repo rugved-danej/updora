@@ -41,7 +41,8 @@ enum class UpdateCheckInterval(val minutes: Long, val label: String) {
     SIX_HOURS(360L, "Every 6 hours"),
     TWELVE_HOURS(720L, "Every 12 hours"),
     DAILY(1440L, "Daily"),
-    WEEKLY(10080L, "Weekly")
+    WEEKLY(10080L, "Weekly"),
+    MONTHLY(43200L, "Monthly")
 }
 
 /** Strategy used to hand a downloaded APK (or link) off for installation. */
@@ -132,7 +133,9 @@ data class UpdateState(
     val waitingForNetwork: Boolean = false,
     val showMeteredWarning: Boolean = false,
     val errorMessage: String? = null,
-    val lastCheckResult: UpdateCheckResult? = null
+    val lastCheckResult: UpdateCheckResult? = null,
+    val lastCheckedAtMs: Long = 0L,
+    val notConfigured: Boolean = false
 ) {
     val downloadProgress: Float
         get() = if (totalBytes <= 0L) 0f else (downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 1f)
